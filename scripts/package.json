@@ -1,0 +1,25 @@
+{
+  "name": "@blanket-run/scripts",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev:db": "tsx local-db.ts",
+    "dev:api": "tsx local-api.ts",
+    "dev:stream": "tsx local-stream-poller.ts",
+    "seed": "tsx seed.ts",
+    "concurrency": "tsx concurrency-test.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "latest",
+    "@aws-sdk/client-dynamodb-streams": "latest",
+    "@blanket-run/backend": "*",
+    "@blanket-run/shared": "*",
+    "tsx": "latest"
+  },
+  "devDependencies": {
+    "@types/aws-lambda": "latest",
+    "@types/node": "latest"
+  }
+}

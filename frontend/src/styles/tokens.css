@@ -1,0 +1,177 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-ink: var(--ink);
+  --color-ink-dim: var(--ink-dim);
+  --color-hero: var(--hero);
+  --color-yellow: var(--yellow);
+  --color-blue: var(--blue);
+  --color-green: var(--green);
+  --color-red: var(--red);
+  --color-available: var(--available);
+  --color-claimed: var(--claimed);
+  --color-at-risk: var(--at-risk);
+  --color-delivered: var(--delivered);
+  --font-sans: 'Space Grotesk', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+:root {
+  /* Sharp Tech Neo-Brutalist Palette (from reference image) */
+  --bg: #faf7ee;
+  --surface: #ffffff;
+  --surface-2: #f4f0e4;
+  --ink: #111111;
+  --ink-dim: #4b5563;
+  --hero: #0b0f19;
+
+  --yellow: #ffe135;
+  --blue: #2563eb;
+  --green: #22c55e;
+  --red: #ff4d4d;
+
+  /* Status */
+  --available: #22c55e;
+  --claimed: #ffe135;
+  --at-risk: #ff4d4d;
+  --delivered: #64748b;
+
+  /* Borders & Hard Shadows */
+  --border-w: 2px;
+  --shadow-card: 4px 4px 0 var(--ink);
+  --shadow-btn: 3px 3px 0 var(--ink);
+  --radius-card: 12px;
+  --radius-btn: 10px;
+}
+
+html,
+body {
+  min-height: 100%;
+  background-color: var(--bg);
+  color: var(--ink);
+  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-size: 17px;
+  line-height: 1.55;
+}
+
+@layer components {
+  .tech-card {
+    background-color: var(--surface);
+    border: var(--border-w) solid var(--ink);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-card);
+    transition: transform 140ms ease, box-shadow 140ms ease;
+  }
+
+  .tech-card-interactive:hover {
+    transform: translate(-1px, -1px);
+    box-shadow: 6px 6px 0 var(--ink);
+  }
+
+  .tech-btn {
+    min-height: 40px;
+    border: var(--border-w) solid var(--ink);
+    border-radius: var(--radius-btn);
+    box-shadow: var(--shadow-btn);
+    font-weight: 700;
+    transition: transform 120ms ease, box-shadow 120ms ease;
+  }
+
+  .tech-btn:hover:not(:disabled) {
+    transform: translate(-1px, -1px);
+    box-shadow: 4px 4px 0 var(--ink);
+  }
+
+  .tech-btn:active:not(:disabled) {
+    transform: translate(2px, 2px);
+    box-shadow: 1px 1px 0 var(--ink);
+  }
+
+  .tech-btn-primary {
+    background-color: var(--yellow);
+    color: var(--ink);
+  }
+
+  .tech-btn-blue {
+    background-color: var(--blue);
+    color: var(--surface);
+  }
+
+  .tech-btn-secondary {
+    background-color: var(--surface);
+    color: var(--ink);
+  }
+
+  .tech-btn-destructive {
+    background-color: var(--red);
+    color: var(--surface);
+  }
+
+  .tech-input {
+    min-height: 42px;
+    border: var(--border-w) solid var(--ink);
+    border-radius: var(--radius-btn);
+    background-color: var(--surface);
+    color: var(--ink);
+  }
+
+  .tech-input:focus {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--yellow);
+  }
+}
+
+.tech-focus:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes shake-dialog {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-6px);
+  }
+  40% {
+    transform: translateX(6px);
+  }
+  60% {
+    transform: translateX(-4px);
+  }
+  80% {
+    transform: translateX(4px);
+  }
+}
+
+@keyframes route-flow {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
+.animate-route-flow {
+  animation: route-flow 1.4s linear infinite;
+}
+
+.animate-shake {
+  animation: shake-dialog 220ms ease-in-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tech-card,
+  .tech-btn,
+  .animate-shake,
+  .animate-route-flow {
+    transition: none !important;
+    animation: none !important;
+  }
+}
