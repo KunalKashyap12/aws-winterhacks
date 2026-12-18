@@ -188,8 +188,8 @@ Resources:
   DashboardFunction:
     Type: AWS::Serverless::Function
     Properties:
-      CodeUri: backend/
-      Handler: src/handlers/dashboard.handler
+      CodeUri: backend/dist-sam/dashboard/
+      Handler: index.handler
       Policies:
         - Statement:
             - Effect: Allow
@@ -206,16 +206,6 @@ Resources:
             ApiId: !Ref BlanketRunHttpApi
             Path: /dashboard
             Method: GET
-    Metadata:
-      BuildMethod: esbuild
-      BuildProperties:
-        Minify: true
-        Target: es2022
-        Sourcemap: true
-        EntryPoints:
-          - src/handlers/dashboard.ts
-        External:
-          - '@aws-sdk/*'
 
   EventsFunctionLogGroup:
     Type: AWS::Logs::LogGroup
@@ -226,8 +216,8 @@ Resources:
   EventsFunction:
     Type: AWS::Serverless::Function
     Properties:
-      CodeUri: backend/
-      Handler: src/handlers/events.handler
+      CodeUri: backend/dist-sam/events/
+      Handler: index.handler
       Policies:
         - Statement:
             - Effect: Allow
@@ -242,16 +232,6 @@ Resources:
             ApiId: !Ref BlanketRunHttpApi
             Path: /events
             Method: GET
-    Metadata:
-      BuildMethod: esbuild
-      BuildProperties:
-        Minify: true
-        Target: es2022
-        Sourcemap: true
-        EntryPoints:
-          - src/handlers/events.ts
-        External:
-          - '@aws-sdk/*'
 
   ClaimsFunctionLogGroup:
     Type: AWS::Logs::LogGroup
@@ -262,8 +242,8 @@ Resources:
   ClaimsFunction:
     Type: AWS::Serverless::Function
     Properties:
-      CodeUri: backend/
-      Handler: src/handlers/claims.handler
+      CodeUri: backend/dist-sam/claims/
+      Handler: index.handler
       Policies:
         - Statement:
             - Effect: Allow
@@ -310,16 +290,6 @@ Resources:
             ApiId: !Ref BlanketRunHttpApi
             Path: /claims/{bundleId}/reassign
             Method: POST
-    Metadata:
-      BuildMethod: esbuild
-      BuildProperties:
-        Minify: true
-        Target: es2022
-        Sourcemap: true
-        EntryPoints:
-          - src/handlers/claims.ts
-        External:
-          - '@aws-sdk/*'
 
   BundlesFunctionLogGroup:
     Type: AWS::Logs::LogGroup
@@ -330,8 +300,8 @@ Resources:
   BundlesFunction:
     Type: AWS::Serverless::Function
     Properties:
-      CodeUri: backend/
-      Handler: src/handlers/bundles.handler
+      CodeUri: backend/dist-sam/bundles/
+      Handler: index.handler
       Policies:
         - Statement:
             - Effect: Allow
@@ -352,16 +322,6 @@ Resources:
             ApiId: !Ref BlanketRunHttpApi
             Path: /bundles/{bundleId}/alternatives
             Method: GET
-    Metadata:
-      BuildMethod: esbuild
-      BuildProperties:
-        Minify: true
-        Target: es2022
-        Sourcemap: true
-        EntryPoints:
-          - src/handlers/bundles.ts
-        External:
-          - '@aws-sdk/*'
 
   AdminFunctionLogGroup:
     Type: AWS::Logs::LogGroup
@@ -372,8 +332,8 @@ Resources:
   AdminFunction:
     Type: AWS::Serverless::Function
     Properties:
-      CodeUri: backend/
-      Handler: src/handlers/admin.handler
+      CodeUri: backend/dist-sam/admin/
+      Handler: index.handler
       Environment:
         Variables:
           ADMIN_KEY: !Ref AdminKey
@@ -418,16 +378,6 @@ Resources:
             ApiId: !Ref BlanketRunHttpApi
             Path: /admin/reset-demo
             Method: POST
-    Metadata:
-      BuildMethod: esbuild
-      BuildProperties:
-        Minify: true
-        Target: es2022
-        Sourcemap: true
-        EntryPoints:
-          - src/handlers/admin.ts
-        External:
-          - '@aws-sdk/*'
 
   StreamReconcileFunctionLogGroup:
     Type: AWS::Logs::LogGroup
@@ -438,8 +388,8 @@ Resources:
   StreamReconcileFunction:
     Type: AWS::Serverless::Function
     Properties:
-      CodeUri: backend/
-      Handler: src/handlers/streamReconcile.handler
+      CodeUri: backend/dist-sam/streamReconcile/
+      Handler: index.handler
       Policies:
         - DynamoDBStreamReadPolicy:
             TableName: !Ref SheltersTable
@@ -482,16 +432,6 @@ Resources:
             FilterCriteria:
               Filters:
                 - Pattern: '{"eventName":["INSERT","MODIFY"]}'
-    Metadata:
-      BuildMethod: esbuild
-      BuildProperties:
-        Minify: true
-        Target: es2022
-        Sourcemap: true
-        EntryPoints:
-          - src/handlers/streamReconcile.ts
-        External:
-          - '@aws-sdk/*'
 
 Outputs:
   HttpApiUrl:
