@@ -87,7 +87,12 @@ async function requestJson<T>(
         parsedErr.data.requestId,
       );
     }
-    throw new ApiError('INTERNAL_ERROR', res.status, `Request failed (${String(res.status)})`, 'unknown');
+    throw new ApiError(
+      'INTERNAL_ERROR',
+      res.status,
+      `Request failed (${String(res.status)})`,
+      'unknown',
+    );
   }
 
   return schema.parse(raw);
@@ -135,27 +140,24 @@ export const api = {
   },
 
   releaseClaim(bundleId: string, body: ReleaseRequest): Promise<ReleaseResponse> {
-    return requestJson(
-      `/claims/${encodeURIComponent(bundleId)}/release`,
-      ReleaseResponseSchema,
-      { method: 'POST', body: JSON.stringify(body) },
-    );
+    return requestJson(`/claims/${encodeURIComponent(bundleId)}/release`, ReleaseResponseSchema, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
   },
 
   deliverBundle(bundleId: string, body: DeliverRequest): Promise<DeliverResponse> {
-    return requestJson(
-      `/claims/${encodeURIComponent(bundleId)}/deliver`,
-      DeliverResponseSchema,
-      { method: 'POST', body: JSON.stringify(body) },
-    );
+    return requestJson(`/claims/${encodeURIComponent(bundleId)}/deliver`, DeliverResponseSchema, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
   },
 
   reassignClaim(bundleId: string, body: ReassignRequest): Promise<ReassignResponse> {
-    return requestJson(
-      `/claims/${encodeURIComponent(bundleId)}/reassign`,
-      ReassignResponseSchema,
-      { method: 'POST', body: JSON.stringify(body) },
-    );
+    return requestJson(`/claims/${encodeURIComponent(bundleId)}/reassign`, ReassignResponseSchema, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
   },
 
   getAlternatives(bundleId: string): Promise<AlternativesResponse> {
@@ -169,14 +171,16 @@ export const api = {
   updateShelterNeeds(
     shelterId: string,
     body: UpdateNeedsRequest,
-    adminKey: string,
+    adminKey?: string,
   ): Promise<UpdateNeedsResponse> {
     return requestJson(
       `/shelters/${encodeURIComponent(shelterId)}/needs`,
       UpdateNeedsResponseSchema,
       {
         method: 'PATCH',
-        headers: { 'x-admin-key': adminKey },
+        headers: {
+          ...(adminKey ? { 'x-admin-key': adminKey } : {}),
+        },
         body: JSON.stringify(body),
       },
     );
@@ -185,23 +189,36 @@ export const api = {
   addBundle(
     pointId: string,
     body: AddBundleRequest,
-    adminKey: string,
+    adminKey?: string,
   ): Promise<AddBundleResponse> {
+    return requestJson(`/points/${encodeURIComponent(pointId)}/bundles`, AddBundleResponseSchema, {
+      method: 'POST',
+      headers: {
+        ...(adminKey ? { 'x-admin-key': adminKey } : {}),
+      },
+      body: JSON.stringify(body),
+    });
+  },
+
+  adminReleaseBundle(bundleId: string, adminKey?: string): Promise<ReleaseResponse> {
     return requestJson(
-      `/points/${encodeURIComponent(pointId)}/bundles`,
-      AddBundleResponseSchema,
+      `/admin/bundles/${encodeURIComponent(bundleId)}/release`,
+      ReleaseResponseSchema,
       {
         method: 'POST',
-        headers: { 'x-admin-key': adminKey },
-        body: JSON.stringify(body),
+        headers: {
+          ...(adminKey ? { 'x-admin-key': adminKey } : {}),
+        },
       },
     );
   },
 
-  resetDemo(adminKey: string): Promise<ResetDemoResponse> {
+  resetDemo(adminKey?: string): Promise<ResetDemoResponse> {
     return requestJson('/admin/reset-demo', ResetDemoResponseSchema, {
       method: 'POST',
-      headers: { 'x-admin-key': adminKey },
+      headers: {
+        ...(adminKey ? { 'x-admin-key': adminKey } : {}),
+      },
     });
   },
 };

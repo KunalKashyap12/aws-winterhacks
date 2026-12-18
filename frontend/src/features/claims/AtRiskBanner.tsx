@@ -21,7 +21,10 @@ export function AtRiskBanner({
   const shelterMap = new Map(shelters.map((s) => [s.shelterId, s]));
 
   return (
-    <div role="alert" className="sticky top-[102px] z-20 mx-auto w-full max-w-[1280px] px-4 pt-3 sm:px-6">
+    <div
+      role="alert"
+      className="sticky top-[102px] z-20 mx-auto w-full max-w-[1280px] px-4 pt-3 sm:px-6"
+    >
       <div className="tech-card flex flex-col gap-2 bg-red px-4 py-3 text-surface">
         {atRiskClaims.map((bundle) => {
           const shelter = bundle.shelterId ? shelterMap.get(bundle.shelterId) : undefined;
@@ -37,8 +40,8 @@ export function AtRiskBanner({
                 <span>
                   {shelter?.name ?? bundle.shelterId} now needs only{' '}
                   <span className="font-mono font-extrabold">{currentNeed}</span>. Your bundle{' '}
-                  <span className="font-mono font-extrabold">{bundle.bundleId}</span> (
-                  {bundle.qty} {bundle.itemType}
+                  <span className="font-mono font-extrabold">{bundle.bundleId}</span> ({bundle.qty}{' '}
+                  {bundle.itemType}
                   {bundle.qty === 1 ? '' : 's'}) may be undeliverable.
                 </span>
               </div>

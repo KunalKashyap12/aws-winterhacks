@@ -1,24 +1,35 @@
 import { useState, type SyntheticEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { Bundle, ItemType, Point, Shelter } from '@blanket-run/shared';
-import { AlertTriangle, KeyRound, Plus, RotateCcw } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { AlertTriangle, Lock, Plus, RotateCcw, User } from 'lucide-react';
 import { Card } from '../../components/Card.js';
 import { Dialog } from '../../components/Dialog.js';
 import { useToast } from '../../components/Toast.js';
 import { api, ApiError } from '../../lib/api.js';
-import { getSessionAdminKey, saveSessionAdminKey } from '../../lib/identity.js';
+import { getSessionAdminKey, type UserRole } from '../../lib/identity.js';
+import { VolunteerTracker } from './VolunteerTracker.js';
 
 export interface AdminPageProps {
+  role: UserRole;
   points: readonly Point[];
   shelters: readonly Shelter[];
   bundles: readonly Bundle[];
+  onSwitchToAdmin: () => void;
+  onSwitchToVolunteer: () => void;
 }
 
-export function AdminPage({ points, shelters, bundles }: AdminPageProps): React.ReactElement {
+export function AdminPage({
+  role,
+  points,
+  shelters,
+  bundles,
+  onSwitchToAdmin,
+  onSwitchToVolunteer,
+}: AdminPageProps): React.ReactElement {
   const queryClient = useQueryClient();
   const { pushToast } = useToast();
 
-  const [adminKey, setAdminKey] = useState<string>(() => getSessionAdminKey());
   const [draftNeeds, setDraftNeeds] = useState<Record<string, { blanket: number; jacket: number }>>(
     {},
   );
@@ -43,6 +54,8 @@ export function AdminPage({ points, shelters, bundles }: AdminPageProps): React.
     }
   };
 
+  const adminKey = getSessionAdminKey();
+
   const needsMutation = useMutation({
     mutationFn: (vars: { shelterId: string; needs: { blanket: number; jacket: number } }) =>
       api.updateShelterNeeds(vars.shelterId, { needs: vars.needs }, adminKey),
@@ -54,8 +67,7 @@ export function AdminPage({ points, shelters, bundles }: AdminPageProps): React.
   });
 
   const addBundleMutation = useMutation({
-    mutationFn: () =>
-      api.addBundle(newPointId, { itemType: newItemType, qty: newQty }, adminKey),
+    mutationFn: () => api.addBundle(newPointId, { itemType: newItemType, qty: newQty }, adminKey),
     onSuccess: async (res) => {
       await invalidateAll();
       pushToast(
@@ -73,6 +85,15 @@ export function AdminPage({ points, shelters, bundles }: AdminPageProps): React.
       setConfirmResetOpen(false);
       await invalidateAll();
       pushToast('Demo data reset to initial state', 'success');
+    },
+    onError: handleError,
+  });
+
+  const forceReleaseMutation = useMutation({
+    mutationFn: (bundleId: string) => api.adminReleaseBundle(bundleId, adminKey),
+    onSuccess: async (res) => {
+      await invalidateAll();
+      pushToast(`Released ${res.bundle.bundleId} back to available stock`, 'info');
     },
     onError: handleError,
   });
@@ -105,6 +126,36 @@ export function AdminPage({ points, shelters, bundles }: AdminPageProps): React.
     return count;
   };
 
+  if (role !== 'admin' || !adminKey) {
+    return (
+      <Card className="mx-auto max-w-lg space-y-4 p-6 text-center">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border-2 border-ink bg-yellow text-ink">
+          <Lock className="h-6 w-6" aria-hidden="true" />
+        </div>
+        <h1 className="text-xl font-extrabold tracking-tight text-ink">Admin Access Only</h1>
+        <p className="text-sm font-medium text-ink-dim">
+          Volunteer accounts can claim and deliver bundles on the Home page, but cannot modify
+          shelter needs or reset demo data.
+        </p>
+        <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+          <Link
+            to="/"
+            className="tech-btn tech-btn-secondary tech-focus inline-flex items-center justify-center px-4 text-xs"
+          >
+            Back to Home
+          </Link>
+          <button
+            type="button"
+            onClick={onSwitchToAdmin}
+            className="tech-btn tech-btn-primary tech-focus px-4 text-xs"
+          >
+            Sign in as Admin
+          </button>
+        </div>
+      </Card>
+    );
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -115,36 +166,38 @@ export function AdminPage({ points, shelters, bundles }: AdminPageProps): React.
           </p>
         </div>
 
-        <button
-          type="button"
-          disabled={!adminKey || resetMutation.isPending}
-          onClick={() => {
-            setConfirmResetOpen(true);
-          }}
-          className="tech-btn tech-btn-destructive tech-focus inline-flex items-center gap-2 px-4 text-xs disabled:opacity-45"
-        >
-          <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-          Reset Demo Data
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={onSwitchToVolunteer}
+            className="tech-btn tech-btn-secondary tech-focus inline-flex items-center gap-1.5 px-3 text-xs"
+          >
+            <User className="h-3.5 w-3.5" aria-hidden="true" />
+            Switch to Volunteer
+          </button>
+          <button
+            type="button"
+            disabled={resetMutation.isPending}
+            onClick={() => {
+              setConfirmResetOpen(true);
+            }}
+            className="tech-btn tech-btn-destructive tech-focus inline-flex items-center gap-2 px-4 text-xs disabled:opacity-45"
+          >
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            Reset Demo Data
+          </button>
+        </div>
       </div>
 
-      <Card className="space-y-2 bg-yellow">
-        <label htmlFor="admin-key-input" className="flex items-center gap-2 text-xs font-extrabold text-ink">
-          <KeyRound className="h-4 w-4 text-ink" aria-hidden="true" />
-          Admin key (stored in sessionStorage only)
-        </label>
-        <input
-          id="admin-key-input"
-          type="password"
-          value={adminKey}
-          onChange={(e) => {
-            setAdminKey(e.target.value);
-            saveSessionAdminKey(e.target.value);
-          }}
-          placeholder="Enter x-admin-key"
-          className="tech-input w-full max-w-md px-3.5 py-2 font-mono text-sm font-semibold"
-        />
-      </Card>
+      <VolunteerTracker
+        points={points}
+        shelters={shelters}
+        bundles={bundles}
+        releasingBundleId={forceReleaseMutation.isPending ? forceReleaseMutation.variables : null}
+        onForceRelease={(bundleId) => {
+          forceReleaseMutation.mutate(bundleId);
+        }}
+      />
 
       <section aria-label="Shelter needs editor" className="space-y-3">
         <h2 className="text-lg font-extrabold tracking-tight text-ink">Shelter Needs</h2>
@@ -169,7 +222,7 @@ export function AdminPage({ points, shelters, bundles }: AdminPageProps): React.
                   </div>
                   <button
                     type="button"
-                    disabled={!adminKey || needsMutation.isPending}
+                    disabled={needsMutation.isPending}
                     onClick={() => {
                       needsMutation.mutate({ shelterId: shelter.shelterId, needs: draft });
                     }}
@@ -314,7 +367,7 @@ export function AdminPage({ points, shelters, bundles }: AdminPageProps): React.
 
           <button
             type="submit"
-            disabled={!adminKey || addBundleMutation.isPending}
+            disabled={addBundleMutation.isPending}
             className="tech-btn tech-btn-primary tech-focus inline-flex items-center justify-center gap-1.5 px-4 text-xs disabled:opacity-45"
           >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -331,8 +384,8 @@ export function AdminPage({ points, shelters, bundles }: AdminPageProps): React.
         title="Reset Demo Data?"
       >
         <p className="mb-4 text-sm font-medium text-ink-dim">
-          This will clear all points, shelters, bundles, and activity events and restore the
-          initial Delhi NCR demo dataset.
+          This will clear all points, shelters, bundles, and activity events and restore the initial
+          Delhi NCR demo dataset.
         </p>
         <div className="flex justify-end gap-3">
           <button

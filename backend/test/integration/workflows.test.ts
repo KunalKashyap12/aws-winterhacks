@@ -158,4 +158,92 @@ describe('DynamoDB Local integration workflows', () => {
     expect(conflicts).toHaveLength(9);
     await assertAllInvariants();
   });
+
+  it('returns idempotent success when retrying claimBundle with the same requestId', async () => {
+    const volunteerId = randomUUID();
+    const requestId = randomUUID();
+
+    const first = await claimBundle({
+      bundleId: 'b_hk_01',
+      shelterId: 's_yamuna',
+      volunteerId,
+      volunteerName: 'Frost-Retry',
+      requestId,
+    });
+    expect(first.ok).toBe(true);
+
+    const retry = await claimBundle({
+      bundleId: 'b_hk_01',
+      shelterId: 's_yamuna',
+      volunteerId,
+      volunteerName: 'Frost-Retry',
+      requestId,
+    });
+    expect(retry.ok).toBe(true);
+    if (retry.ok) {
+      expect(retry.shelter.reserved.blanket).toBe(20);
+      expect(retry.shelter.remaining.blanket).toBe(40);
+    }
+    await assertAllInvariants();
+  });
+
+  it('returns idempotent success when retrying releaseClaim, reassignClaim, and deliverBundle', async () => {
+    const volunteerId = randomUUID();
+    await claimBundle({
+      bundleId: 'b_hk_01',
+      shelterId: 's_yamuna',
+      volunteerId,
+      volunteerName: 'Frost-Lifecycle',
+      requestId: randomUUID(),
+    });
+
+    const reassignReqId = randomUUID();
+    const reassign1 = await reassignClaim('b_hk_01', {
+      volunteerId,
+      newShelterId: 's_sarai',
+      requestId: reassignReqId,
+    });
+    const reassign2 = await reassignClaim('b_hk_01', {
+      volunteerId,
+      newShelterId: 's_sarai',
+      requestId: reassignReqId,
+    });
+    expect(reassign2.bundle.shelterId).toBe('s_sarai');
+    expect(reassign2.oldShelter.reserved.blanket).toBe(reassign1.oldShelter.reserved.blanket);
+    expect(reassign2.newShelter.reserved.blanket).toBe(20);
+    await assertAllInvariants();
+
+    const releaseReqId = randomUUID();
+    const release1 = await releaseClaim('b_hk_01', {
+      volunteerId,
+      requestId: releaseReqId,
+    });
+    const release2 = await releaseClaim('b_hk_01', {
+      volunteerId,
+      requestId: releaseReqId,
+    });
+    expect(release2.bundle.status).toBe('AVAILABLE');
+    expect(release2.shelter.reserved.blanket).toBe(release1.shelter.reserved.blanket);
+    await assertAllInvariants();
+
+    await claimBundle({
+      bundleId: 'b_hk_01',
+      shelterId: 's_yamuna',
+      volunteerId,
+      volunteerName: 'Frost-Lifecycle',
+      requestId: randomUUID(),
+    });
+    const deliverReqId = randomUUID();
+    const deliver1 = await deliverBundle('b_hk_01', {
+      volunteerId,
+      requestId: deliverReqId,
+    });
+    const deliver2 = await deliverBundle('b_hk_01', {
+      volunteerId,
+      requestId: deliverReqId,
+    });
+    expect(deliver2.bundle.status).toBe('DELIVERED');
+    expect(deliver2.shelter.delivered.blanket).toBe(deliver1.shelter.delivered.blanket);
+    await assertAllInvariants();
+  });
 });

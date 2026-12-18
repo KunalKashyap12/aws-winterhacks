@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  CallsignSchema,
-  ClaimRequestSchema,
-  UpdateNeedsRequestSchema,
-} from '@blanket-run/shared';
+import { CallsignSchema, ClaimRequestSchema, UpdateNeedsRequestSchema } from '@blanket-run/shared';
 
 describe('shared schemas', () => {
   it('validates and trims callsigns', () => {

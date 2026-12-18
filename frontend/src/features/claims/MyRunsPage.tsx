@@ -46,7 +46,7 @@ export function MyRunsPage({
 
       {activeClaims.length === 0 ? (
         <Card className="py-10 text-center text-sm font-semibold text-ink-dim">
-          Nothing here yet. Pick up an available bundle from the Ops Board.
+          Nothing here yet. Pick up an available bundle from Home.
         </Card>
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">

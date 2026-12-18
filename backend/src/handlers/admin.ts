@@ -1,6 +1,7 @@
 import { AddBundleRequestSchema, UpdateNeedsRequestSchema } from '@blanket-run/shared';
 import type { APIGatewayProxyEventV2, APIGatewayProxyStructuredResultV2 } from 'aws-lambda';
 import { addBundle } from '../domain/bundles.js';
+import { adminForceRelease } from '../domain/claims.js';
 import { updateShelterNeeds } from '../domain/shelters.js';
 import { requireAdminKey } from '../lib/auth.js';
 import { getEnv } from '../lib/env.js';
@@ -36,6 +37,12 @@ export async function handler(
       const body = parseJsonBody(event, AddBundleRequestSchema);
       const bundle = await addBundle(pointId, body.itemType, body.qty);
       return jsonResponse(201, { bundle, requestId });
+    }
+
+    if (method === 'POST' && /^\/admin\/bundles\/[^/]+\/release$/.test(path)) {
+      const bundleId = requirePathParam(event, 'bundleId');
+      const result = await adminForceRelease(bundleId, requestId);
+      return jsonResponse(200, { ...result, requestId });
     }
 
     if (method === 'POST' && path === '/admin/reset-demo') {

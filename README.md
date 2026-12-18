@@ -48,6 +48,26 @@ Prerequisites: **Node.js 22+**, **npm 10+**, and **Java 17+** (for DynamoDB Loca
 - `npm run build` — Builds `packages/shared`, `backend`, and `frontend` production bundle.
 - `npm run concurrency` — Fires 25 concurrent claims at one bundle and concurrent claims against a capacity-limited shelter, verifying 1 winner, 24 `BUNDLE_UNAVAILABLE` 409s, and all invariants.
 
+## AWS Deployment (SAM + Amplify Hosting)
+
+1. **Deploy Backend (AWS SAM):**
+
+   ```bash
+   sam build
+   sam deploy --guided
+   ```
+
+   Set parameters when prompted:
+   - `AdminKey`: secret key (min 16 chars) required in `x-admin-key` for `/shelters/*/needs`, `/points/*/bundles`, `/admin/bundles/*/release`, and `/admin/reset-demo`.
+   - `AllowedOrigin`: your AWS Amplify app URL (e.g. `https://main.<app-id>.amplifyapp.com`).
+   - `DemoMode`: `'true'` to enable `POST /admin/reset-demo`, or `'false'` for production.
+     Note the `HttpApiUrl` output.
+
+2. **Deploy Frontend (AWS Amplify Hosting):**
+   - Connect the repository in the AWS Amplify Console; it will use `amplify.yml` at the repo root.
+   - Set environment variable `VITE_API_URL` to the `HttpApiUrl` output from `sam deploy`.
+   - Deploy and update `AllowedOrigin` in your SAM stack if needed.
+
 ## Honest Limitations (Pilot Scope)
 
 - **Trust-based volunteer identity:** Volunteers pick a callsign (2–24 chars) paired with a client-generated UUID in `localStorage`. Ownership is enforced server-side via DynamoDB `claimedBy` conditions, but there is no login/password; Amazon Cognito is the upgrade path for production.

@@ -22,6 +22,8 @@ export function Drawer({
   useEffect(() => {
     if (!open) return;
     previousFocusRef.current = document.activeElement as HTMLElement | null;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
 
     const panel = panelRef.current;
     const focusable = panel?.querySelector<HTMLElement>(
@@ -54,6 +56,7 @@ export function Drawer({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => {
+      document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', onKeyDown);
       previousFocusRef.current?.focus();
     };
@@ -86,7 +89,7 @@ export function Drawer({
             <X className="h-4 w-4" />
           </button>
         </div>
-        <div className="flex-1 overflow-y-auto pr-1">{children}</div>
+        <div className="flex-1 overflow-y-auto overscroll-contain pr-1">{children}</div>
       </div>
     </div>
   );

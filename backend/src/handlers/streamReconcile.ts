@@ -3,6 +3,7 @@ import { unmarshall } from '@aws-sdk/util-dynamodb';
 import { ITEM_TYPES, ShelterSchema, type ItemType } from '@blanket-run/shared';
 import type { DynamoDBStreamEvent } from 'aws-lambda';
 import { reconcileShelter } from '../domain/reconcileService.js';
+import { NotFoundError } from '../lib/errors.js';
 import { logger } from '../lib/logger.js';
 
 function parseStreamImage(
@@ -41,11 +42,22 @@ export async function handler(event: DynamoDBStreamEvent): Promise<void> {
   }
 
   for (const target of targets.values()) {
-    const applied = await reconcileShelter(target.shelterId, target.itemType);
-    logger.info('Reconciled shelter', {
-      shelterId: target.shelterId,
-      itemType: target.itemType,
-      actionsApplied: applied,
-    });
+    try {
+      const applied = await reconcileShelter(target.shelterId, target.itemType);
+      logger.info('Reconciled shelter', {
+        shelterId: target.shelterId,
+        itemType: target.itemType,
+        actionsApplied: applied,
+      });
+    } catch (err) {
+      if (err instanceof NotFoundError) {
+        logger.info('Skipping reconcile for removed shelter', {
+          shelterId: target.shelterId,
+          itemType: target.itemType,
+        });
+        continue;
+      }
+      throw err;
+    }
   }
 }

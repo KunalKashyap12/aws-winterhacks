@@ -9,10 +9,7 @@ import { getBundleOrThrow, getPointOrThrow, scanAllShelters } from './repositori
 
 export async function getBundleAlternatives(bundleId: string): Promise<AlternativeShelter[]> {
   const bundle = await getBundleOrThrow(bundleId);
-  const [point, shelters] = await Promise.all([
-    getPointOrThrow(bundle.pointId),
-    scanAllShelters(),
-  ]);
+  const [point, shelters] = await Promise.all([getPointOrThrow(bundle.pointId), scanAllShelters()]);
   return computeAlternatives({
     bundle,
     point,

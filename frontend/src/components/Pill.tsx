@@ -2,7 +2,10 @@ import type { BundleStatus } from '@blanket-run/shared';
 
 type PillVariant = BundleStatus | 'ICE';
 
-const VARIANT_STYLES: Record<PillVariant, { bg: string; text: string; dot: string; label: string }> = {
+const VARIANT_STYLES: Record<
+  PillVariant,
+  { bg: string; text: string; dot: string; label: string }
+> = {
   AVAILABLE: { bg: 'bg-green', text: 'text-ink', dot: 'bg-ink', label: 'Available' },
   CLAIMED: { bg: 'bg-yellow', text: 'text-ink', dot: 'bg-ink', label: 'Claimed' },
   AT_RISK: { bg: 'bg-red', text: 'text-surface', dot: 'bg-surface', label: 'At risk' },

@@ -24,6 +24,8 @@ export function Dialog({
   useEffect(() => {
     if (!open) return;
     previousFocusRef.current = document.activeElement as HTMLElement | null;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
 
     const panel = panelRef.current;
     if (panel) {
@@ -59,6 +61,7 @@ export function Dialog({
 
     window.addEventListener('keydown', onKeyDown);
     return () => {
+      document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', onKeyDown);
       previousFocusRef.current?.focus();
     };

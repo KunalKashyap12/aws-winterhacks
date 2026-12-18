@@ -57,7 +57,7 @@ export function buildClaimTransaction(params: ClaimTxParams): TransactWriteComma
           TableName: params.tables.bundlesTable,
           Key: { bundleId: params.bundleId },
           UpdateExpression:
-            'SET #status = :claimed, claimedBy = :vid, claimedByName = :vname, shelterId = :sid, claimedAt = :now, updatedAt = :now',
+            'SET #status = :claimed, claimedBy = :vid, claimedByName = :vname, shelterId = :sid, claimedAt = :now, updatedAt = :now, lastRequestId = :reqId',
           ConditionExpression: '#status = :available',
           ExpressionAttributeNames: { '#status': 'status' },
           ExpressionAttributeValues: {
@@ -66,6 +66,7 @@ export function buildClaimTransaction(params: ClaimTxParams): TransactWriteComma
             ':vid': params.volunteerId,
             ':vname': params.volunteerName,
             ':sid': params.shelterId,
+            ':reqId': params.requestId,
             ':now': params.now,
           },
           ReturnValuesOnConditionCheckFailure: 'ALL_OLD',
@@ -128,15 +129,16 @@ export function buildReleaseTransaction(params: ReleaseTxParams): TransactWriteC
           TableName: params.tables.bundlesTable,
           Key: { bundleId: params.bundleId },
           UpdateExpression:
-            'SET #status = :available, updatedAt = :now REMOVE shelterId, claimedBy, claimedByName, claimedAt, flaggedAt',
-          ConditionExpression:
-            'claimedBy = :vid AND (#status = :claimed OR #status = :atRisk)',
+            'SET #status = :available, updatedAt = :now, lastRequestId = :reqId, lastShelterId = :sid REMOVE shelterId, claimedBy, claimedByName, claimedAt, flaggedAt',
+          ConditionExpression: 'claimedBy = :vid AND (#status = :claimed OR #status = :atRisk)',
           ExpressionAttributeNames: { '#status': 'status' },
           ExpressionAttributeValues: {
             ':available': 'AVAILABLE',
             ':claimed': 'CLAIMED',
             ':atRisk': 'AT_RISK',
             ':vid': params.volunteerId,
+            ':sid': params.shelterId,
+            ':reqId': params.requestId,
             ':now': params.now,
           },
           ReturnValuesOnConditionCheckFailure: 'ALL_OLD',
@@ -199,13 +201,14 @@ export function buildDeliverTransaction(params: DeliverTxParams): TransactWriteC
           TableName: params.tables.bundlesTable,
           Key: { bundleId: params.bundleId },
           UpdateExpression:
-            'SET #status = :delivered, deliveredAt = :now, updatedAt = :now',
+            'SET #status = :delivered, deliveredAt = :now, updatedAt = :now, lastRequestId = :reqId',
           ConditionExpression: 'claimedBy = :vid AND #status = :claimed',
           ExpressionAttributeNames: { '#status': 'status' },
           ExpressionAttributeValues: {
             ':delivered': 'DELIVERED',
             ':claimed': 'CLAIMED',
             ':vid': params.volunteerId,
+            ':reqId': params.requestId,
             ':now': params.now,
           },
           ReturnValuesOnConditionCheckFailure: 'ALL_OLD',
@@ -273,7 +276,7 @@ export function buildReassignTransaction(params: ReassignTxParams): TransactWrit
           TableName: params.tables.bundlesTable,
           Key: { bundleId: params.bundleId },
           UpdateExpression:
-            'SET shelterId = :newSid, #status = :claimed, updatedAt = :now REMOVE flaggedAt',
+            'SET shelterId = :newSid, #status = :claimed, updatedAt = :now, lastRequestId = :reqId, lastOldShelterId = :oldSid REMOVE flaggedAt',
           ConditionExpression:
             'claimedBy = :vid AND shelterId = :oldSid AND (#status = :claimed OR #status = :atRisk)',
           ExpressionAttributeNames: { '#status': 'status' },
@@ -283,6 +286,7 @@ export function buildReassignTransaction(params: ReassignTxParams): TransactWrit
             ':claimed': 'CLAIMED',
             ':atRisk': 'AT_RISK',
             ':vid': params.volunteerId,
+            ':reqId': params.requestId,
             ':now': params.now,
           },
           ReturnValuesOnConditionCheckFailure: 'ALL_OLD',

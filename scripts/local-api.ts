@@ -75,7 +75,7 @@ function buildApiGatewayEvent(
 function writeCorsHeaders(res: ServerResponse): void {
   res.setHeader('access-control-allow-origin', ALLOWED_ORIGIN);
   res.setHeader('access-control-allow-methods', 'GET,POST,PATCH,OPTIONS');
-  res.setHeader('access-control-allow-headers', 'Content-Type,x-admin-key');
+  res.setHeader('access-control-allow-headers', 'Content-Type,x-admin-key,x-user-role');
   res.setHeader('access-control-max-age', '600');
 }
 
@@ -125,7 +125,10 @@ async function main(): Promise<void> {
         result = await eventsHandler(buildApiGatewayEvent(req, url, {}, body));
       } else if (method === 'POST' && path === '/claims') {
         result = await claimsHandler(buildApiGatewayEvent(req, url, {}, body));
-      } else if (method === 'POST' && /^\/claims\/([^/]+)\/(release|deliver|reassign)$/.test(path)) {
+      } else if (
+        method === 'POST' &&
+        /^\/claims\/([^/]+)\/(release|deliver|reassign)$/.test(path)
+      ) {
         const match = /^\/claims\/([^/]+)\/(release|deliver|reassign)$/.exec(path);
         const bundleId = decodeURIComponent(match?.[1] ?? '');
         result = await claimsHandler(buildApiGatewayEvent(req, url, { bundleId }, body));
@@ -141,6 +144,10 @@ async function main(): Promise<void> {
         const match = /^\/points\/([^/]+)\/bundles$/.exec(path);
         const pointId = decodeURIComponent(match?.[1] ?? '');
         result = await adminHandler(buildApiGatewayEvent(req, url, { pointId }, body));
+      } else if (method === 'POST' && /^\/admin\/bundles\/([^/]+)\/release$/.test(path)) {
+        const match = /^\/admin\/bundles\/([^/]+)\/release$/.exec(path);
+        const bundleId = decodeURIComponent(match?.[1] ?? '');
+        result = await adminHandler(buildApiGatewayEvent(req, url, { bundleId }, body));
       } else if (method === 'POST' && path === '/admin/reset-demo') {
         result = await adminHandler(buildApiGatewayEvent(req, url, {}, body));
       }

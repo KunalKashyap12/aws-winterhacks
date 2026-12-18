@@ -55,12 +55,18 @@ function assertInvariants(dashboard: DashboardResponse): void {
       throw new Error(`Invariant 3 failed: active bundle ${bundle.bundleId} missing claimedBy`);
     }
     if (bundle.status === 'AVAILABLE' && bundle.claimedBy) {
-      throw new Error(`Invariant 3 failed: available bundle ${bundle.bundleId} still has claimedBy`);
+      throw new Error(
+        `Invariant 3 failed: available bundle ${bundle.bundleId} still has claimedBy`,
+      );
     }
   }
 }
 
-async function postClaim(bundleId: string, shelterId: string, volunteerName: string): Promise<{
+async function postClaim(
+  bundleId: string,
+  shelterId: string,
+  volunteerName: string,
+): Promise<{
   status: number;
   code?: string;
 }> {

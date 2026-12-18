@@ -21,4 +21,4 @@ This document records assumptions, verified API/infrastructure details, and depe
 
 ## 4. Dependencies
 
-*(Updated as packages are installed and versions are resolved.)*
+_(Updated as packages are installed and versions are resolved.)_

@@ -20,8 +20,8 @@ export function formatDistanceKm(km: number): string {
 export function formatBundleName(bundleId: string, pointArea?: string): string {
   const parts = bundleId.split('_');
   const suffix = parts.length >= 3 ? parts[parts.length - 1] : bundleId.slice(0, 6);
-  const tag = `Bundle #${(suffix ?? bundleId).toUpperCase()}`;
-  return pointArea ? `${pointArea} · ${tag}` : tag;
+  const tag = `Pack #${(suffix ?? bundleId).toUpperCase()}`;
+  return pointArea ? `${tag} · ${pointArea}` : tag;
 }
 
 function strField(payload: Record<string, unknown>, key: string, fallback = ''): string {

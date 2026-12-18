@@ -16,6 +16,7 @@ import type {
 import { getDocClient } from '../lib/dynamo.js';
 import { getEnv } from '../lib/env.js';
 import {
+  ConflictError,
   ForbiddenError,
   IdempotencyMismatchError,
   InvalidStateError,
@@ -57,6 +58,18 @@ export type ClaimResult =
 export async function claimBundle(input: ClaimRequest): Promise<ClaimResult> {
   const bundle = await getBundleOrThrow(input.bundleId);
   const targetShelter = await getShelterOrThrow(input.shelterId);
+
+  if (bundle.lastRequestId === input.requestId) {
+    if (
+      bundle.status === 'CLAIMED' &&
+      bundle.claimedBy === input.volunteerId &&
+      bundle.shelterId === input.shelterId
+    ) {
+      return { ok: true, bundle, shelter: targetShelter };
+    }
+    throw new IdempotencyMismatchError();
+  }
+
   const now = new Date().toISOString();
 
   const tx = buildClaimTransaction({
@@ -77,28 +90,39 @@ export async function claimBundle(input: ClaimRequest): Promise<ClaimResult> {
     await getDocClient().send(new TransactWriteCommand(tx));
   } catch (err) {
     if (err instanceof IdempotentParameterMismatchException) {
+      const latestBundle = await getBundleOrThrow(bundle.bundleId);
+      if (
+        latestBundle.lastRequestId === input.requestId &&
+        latestBundle.status === 'CLAIMED' &&
+        latestBundle.claimedBy === input.volunteerId &&
+        latestBundle.shelterId === input.shelterId
+      ) {
+        const latestShelter = await getShelterOrThrow(targetShelter.shelterId);
+        return { ok: true, bundle: latestBundle, shelter: latestShelter };
+      }
       throw new IdempotencyMismatchError();
     }
     if (err instanceof TransactionCanceledException) {
       const reasons = err.CancellationReasons ?? [];
       const bundleFailed = reasons[0]?.Code === 'ConditionalCheckFailed';
       const shelterFailed = reasons[1]?.Code === 'ConditionalCheckFailed';
+      const hasTxConflict = reasons.some((r) => r.Code === 'TransactionConflict');
 
-      const [point, shelters] = await Promise.all([
-        getPointOrThrow(bundle.pointId),
-        scanAllShelters(),
-      ]);
+      if (bundleFailed || shelterFailed) {
+        const [point, shelters] = await Promise.all([
+          getPointOrThrow(bundle.pointId),
+          scanAllShelters(),
+        ]);
 
-      if (bundleFailed) {
-        return {
-          ok: false,
-          code: 'BUNDLE_UNAVAILABLE',
-          message: 'Another volunteer just claimed this bundle',
-          alternatives: [],
-        };
-      }
+        if (bundleFailed) {
+          return {
+            ok: false,
+            code: 'BUNDLE_UNAVAILABLE',
+            message: 'Another volunteer just claimed this bundle',
+            alternatives: [],
+          };
+        }
 
-      if (shelterFailed) {
         const alternatives = computeAlternatives({
           bundle,
           point,
@@ -111,6 +135,10 @@ export async function claimBundle(input: ClaimRequest): Promise<ClaimResult> {
           message: 'This shelter no longer needs that many',
           alternatives,
         };
+      }
+
+      if (hasTxConflict) {
+        throw new ConflictError('Bundle or shelter was updated concurrently; please retry');
       }
     }
     throw err;
@@ -128,6 +156,14 @@ export async function releaseClaim(
   input: ReleaseRequest,
 ): Promise<{ bundle: Bundle; shelter: Shelter }> {
   const bundle = await getBundleOrThrow(bundleId);
+  if (
+    bundle.lastRequestId === input.requestId &&
+    bundle.status === 'AVAILABLE' &&
+    bundle.lastShelterId
+  ) {
+    const shelter = await getShelterOrThrow(bundle.lastShelterId);
+    return { bundle, shelter };
+  }
   if (!bundle.shelterId || (bundle.status !== 'CLAIMED' && bundle.status !== 'AT_RISK')) {
     throw new InvalidStateError('Only CLAIMED or AT_RISK bundles can be released');
   }
@@ -155,9 +191,83 @@ export async function releaseClaim(
     await getDocClient().send(new TransactWriteCommand(tx));
   } catch (err) {
     if (err instanceof IdempotentParameterMismatchException) {
+      const latest = await getBundleOrThrow(bundle.bundleId);
+      if (
+        latest.lastRequestId === input.requestId &&
+        latest.status === 'AVAILABLE' &&
+        latest.lastShelterId
+      ) {
+        const latestShelter = await getShelterOrThrow(latest.lastShelterId);
+        return { bundle: latest, shelter: latestShelter };
+      }
       throw new IdempotencyMismatchError();
     }
     if (err instanceof TransactionCanceledException) {
+      const hasTxConflict = (err.CancellationReasons ?? []).some(
+        (r) => r.Code === 'TransactionConflict',
+      );
+      if (hasTxConflict) {
+        throw new ConflictError('Bundle or shelter was updated concurrently; please retry');
+      }
+      throw new InvalidStateError('Bundle state changed before release could complete');
+    }
+    throw err;
+  }
+
+  const [updatedBundle, updatedShelter] = await Promise.all([
+    getBundleOrThrow(bundle.bundleId),
+    getShelterOrThrow(shelter.shelterId),
+  ]);
+  return { bundle: updatedBundle, shelter: updatedShelter };
+}
+
+export async function adminForceRelease(
+  bundleId: string,
+  requestId: string,
+): Promise<{ bundle: Bundle; shelter: Shelter }> {
+  const bundle = await getBundleOrThrow(bundleId);
+  if (!bundle.shelterId || (bundle.status !== 'CLAIMED' && bundle.status !== 'AT_RISK')) {
+    throw new InvalidStateError('Only CLAIMED or AT_RISK bundles can be released');
+  }
+
+  const shelter = await getShelterOrThrow(bundle.shelterId);
+  const now = new Date().toISOString();
+
+  const tx = buildReleaseTransaction({
+    tables: getTableNames(),
+    bundleId: bundle.bundleId,
+    itemType: bundle.itemType,
+    qty: bundle.qty,
+    shelterId: shelter.shelterId,
+    shelterName: shelter.name,
+    volunteerId: bundle.claimedBy ?? 'admin-override',
+    volunteerName: `Coordinator (released ${bundle.claimedByName ?? 'runner'})`,
+    requestId,
+    now,
+  });
+
+  try {
+    await getDocClient().send(new TransactWriteCommand(tx));
+  } catch (err) {
+    if (err instanceof IdempotentParameterMismatchException) {
+      const latest = await getBundleOrThrow(bundle.bundleId);
+      if (
+        latest.lastRequestId === requestId &&
+        latest.status === 'AVAILABLE' &&
+        latest.lastShelterId
+      ) {
+        const latestShelter = await getShelterOrThrow(latest.lastShelterId);
+        return { bundle: latest, shelter: latestShelter };
+      }
+      throw new IdempotencyMismatchError();
+    }
+    if (err instanceof TransactionCanceledException) {
+      const hasTxConflict = (err.CancellationReasons ?? []).some(
+        (r) => r.Code === 'TransactionConflict',
+      );
+      if (hasTxConflict) {
+        throw new ConflictError('Bundle or shelter was updated concurrently; please retry');
+      }
       throw new InvalidStateError('Bundle state changed before release could complete');
     }
     throw err;
@@ -175,10 +285,19 @@ export async function deliverBundle(
   input: DeliverRequest,
 ): Promise<{ bundle: Bundle; shelter: Shelter }> {
   const bundle = await getBundleOrThrow(bundleId);
+  if (
+    bundle.lastRequestId === input.requestId &&
+    bundle.status === 'DELIVERED' &&
+    bundle.shelterId
+  ) {
+    if (bundle.claimedBy !== input.volunteerId) {
+      throw new IdempotencyMismatchError();
+    }
+    const shelter = await getShelterOrThrow(bundle.shelterId);
+    return { bundle, shelter };
+  }
   if (bundle.status === 'AT_RISK') {
-    throw new InvalidStateError(
-      'An AT_RISK bundle must be reassigned or released before delivery',
-    );
+    throw new InvalidStateError('An AT_RISK bundle must be reassigned or released before delivery');
   }
   if (!bundle.shelterId || bundle.status !== 'CLAIMED') {
     throw new InvalidStateError('Only CLAIMED bundles can be delivered');
@@ -207,9 +326,25 @@ export async function deliverBundle(
     await getDocClient().send(new TransactWriteCommand(tx));
   } catch (err) {
     if (err instanceof IdempotentParameterMismatchException) {
+      const latest = await getBundleOrThrow(bundle.bundleId);
+      if (
+        latest.lastRequestId === input.requestId &&
+        latest.status === 'DELIVERED' &&
+        latest.shelterId &&
+        latest.claimedBy === input.volunteerId
+      ) {
+        const latestShelter = await getShelterOrThrow(latest.shelterId);
+        return { bundle: latest, shelter: latestShelter };
+      }
       throw new IdempotencyMismatchError();
     }
     if (err instanceof TransactionCanceledException) {
+      const hasTxConflict = (err.CancellationReasons ?? []).some(
+        (r) => r.Code === 'TransactionConflict',
+      );
+      if (hasTxConflict) {
+        throw new ConflictError('Bundle or shelter was updated concurrently; please retry');
+      }
       throw new InvalidStateError('Bundle or shelter state changed before delivery could complete');
     }
     throw err;
@@ -227,6 +362,21 @@ export async function reassignClaim(
   input: ReassignRequest,
 ): Promise<{ bundle: Bundle; oldShelter: Shelter; newShelter: Shelter }> {
   const bundle = await getBundleOrThrow(bundleId);
+  if (
+    bundle.lastRequestId === input.requestId &&
+    bundle.status === 'CLAIMED' &&
+    bundle.shelterId === input.newShelterId &&
+    bundle.lastOldShelterId
+  ) {
+    if (bundle.claimedBy !== input.volunteerId) {
+      throw new IdempotencyMismatchError();
+    }
+    const [oldShelter, newShelter] = await Promise.all([
+      getShelterOrThrow(bundle.lastOldShelterId),
+      getShelterOrThrow(input.newShelterId),
+    ]);
+    return { bundle, oldShelter, newShelter };
+  }
   if (!bundle.shelterId || (bundle.status !== 'CLAIMED' && bundle.status !== 'AT_RISK')) {
     throw new InvalidStateError('Only CLAIMED or AT_RISK bundles can be reassigned');
   }
@@ -262,12 +412,29 @@ export async function reassignClaim(
     await getDocClient().send(new TransactWriteCommand(tx));
   } catch (err) {
     if (err instanceof IdempotentParameterMismatchException) {
+      const latest = await getBundleOrThrow(bundle.bundleId);
+      if (
+        latest.lastRequestId === input.requestId &&
+        latest.status === 'CLAIMED' &&
+        latest.shelterId === input.newShelterId &&
+        latest.lastOldShelterId &&
+        latest.claimedBy === input.volunteerId
+      ) {
+        const [latestOld, latestNew] = await Promise.all([
+          getShelterOrThrow(latest.lastOldShelterId),
+          getShelterOrThrow(input.newShelterId),
+        ]);
+        return { bundle: latest, oldShelter: latestOld, newShelter: latestNew };
+      }
       throw new IdempotencyMismatchError();
     }
     if (err instanceof TransactionCanceledException) {
       const reasons = err.CancellationReasons ?? [];
       if (reasons[2]?.Code === 'ConditionalCheckFailed') {
         throw new ShelterNeedExceededError('Target shelter no longer has enough remaining need');
+      }
+      if (reasons.some((r) => r.Code === 'TransactionConflict')) {
+        throw new ConflictError('Bundle or shelter was updated concurrently; please retry');
       }
       throw new InvalidStateError('Bundle state changed before reassignment could complete');
     }

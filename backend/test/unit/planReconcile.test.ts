@@ -26,10 +26,7 @@ describe('planReconcile', () => {
     ];
 
     const actions = planReconcile({ itemType: 'blanket', remaining: -25, bundles });
-    expect(actions.map((a) => `${a.action}:${a.bundle.bundleId}`)).toEqual([
-      'FLAG:b3',
-      'FLAG:b2',
-    ]);
+    expect(actions.map((a) => `${a.action}:${a.bundle.bundleId}`)).toEqual(['FLAG:b3', 'FLAG:b2']);
   });
 
   it('is idempotent when deficit is already covered by AT_RISK bundles', () => {

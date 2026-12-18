@@ -406,6 +406,12 @@ Resources:
             ApiId: !Ref BlanketRunHttpApi
             Path: /points/{pointId}/bundles
             Method: POST
+        PostAdminForceRelease:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref BlanketRunHttpApi
+            Path: /admin/bundles/{bundleId}/release
+            Method: POST
         PostResetDemo:
           Type: HttpApi
           Properties:

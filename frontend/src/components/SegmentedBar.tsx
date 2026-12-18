@@ -6,8 +6,15 @@ export interface SegmentedBarProps {
 }
 
 export function SegmentedBar({ label, breakdown }: SegmentedBarProps): React.ReactElement {
-  const { delivered, reserved, remaining, oversubscribed, deliveredPct, reservedPct, remainingPct } =
-    breakdown;
+  const {
+    delivered,
+    reserved,
+    remaining,
+    oversubscribed,
+    deliveredPct,
+    reservedPct,
+    remainingPct,
+  } = breakdown;
 
   const needs = delivered + reserved + remaining;
   const remainingText = oversubscribed
@@ -18,11 +25,7 @@ export function SegmentedBar({ label, breakdown }: SegmentedBarProps): React.Rea
     <div className="space-y-1.5">
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-bold">
         <span className="text-ink">{label}</span>
-        <span
-          className={`font-mono tabular-nums ${
-            oversubscribed ? 'text-red' : 'text-blue'
-          }`}
-        >
+        <span className={`font-mono tabular-nums ${oversubscribed ? 'text-red' : 'text-blue'}`}>
           {remainingText}
         </span>
       </div>

@@ -47,8 +47,7 @@ export function buildDeliverShelterUpdate(
   return {
     UpdateExpression:
       'SET needs.#t = needs.#t - :qty, reserved.#t = reserved.#t - :qty, delivered.#t = delivered.#t + :qty, updatedAt = :now',
-    ConditionExpression:
-      'attribute_exists(shelterId) AND reserved.#t >= :qty AND needs.#t >= :qty',
+    ConditionExpression: 'attribute_exists(shelterId) AND reserved.#t >= :qty AND needs.#t >= :qty',
     ExpressionAttributeNames: { '#t': itemType },
     ExpressionAttributeValues: { ':qty': qty, ':now': now },
   };

@@ -2,16 +2,11 @@ import { Link } from 'react-router-dom';
 import { Snowflake } from './Snowflake.js';
 
 export interface FooterProps {
-  activeClaimsCount: number;
   pointsCount: number;
   sheltersCount: number;
 }
 
-export function Footer({
-  activeClaimsCount,
-  pointsCount,
-  sheltersCount,
-}: FooterProps): React.ReactElement {
+export function Footer({ pointsCount, sheltersCount }: FooterProps): React.ReactElement {
   return (
     <footer className="mt-8 border-t-2 border-ink bg-surface">
       <div className="mx-auto max-w-[1280px] px-4 py-8 sm:px-6">
@@ -39,22 +34,17 @@ export function Footer({
             <ul className="grid grid-cols-2 gap-2 text-sm font-semibold text-ink-dim">
               <li>
                 <Link to="/" className="tech-focus hover:text-blue hover:underline">
-                  Ops Board
+                  Home
                 </Link>
               </li>
               <li>
                 <Link to="/runs" className="tech-focus hover:text-blue hover:underline">
-                  My Runs ({activeClaimsCount})
+                  My Runs
                 </Link>
               </li>
               <li>
                 <Link to="/coverage" className="tech-focus hover:text-blue hover:underline">
                   Shelter Coverage
-                </Link>
-              </li>
-              <li>
-                <Link to="/admin" className="tech-focus hover:text-blue hover:underline">
-                  Admin Console
                 </Link>
               </li>
             </ul>

@@ -1,5 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { EVENTS_FEED_PK, EVENTS_TTL_DAYS, type ActivityEvent, type EventType } from '@blanket-run/shared';
+import {
+  EVENTS_FEED_PK,
+  EVENTS_TTL_DAYS,
+  type ActivityEvent,
+  type EventType,
+} from '@blanket-run/shared';
 
 export function buildActivityEventItem(
   type: EventType,

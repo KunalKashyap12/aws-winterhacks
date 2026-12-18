@@ -26,8 +26,12 @@ import { SheltersPanel } from '../features/dashboard/SheltersPanel.js';
 import { StatsStrip } from '../features/dashboard/StatsStrip.js';
 import { api, ApiError, ClaimConflictError } from '../lib/api.js';
 import {
+  getUserRole,
   getVolunteerIdentity,
-  saveVolunteerCallsign,
+  saveSessionAdminKey,
+  saveUserRole,
+  selectFixedVolunteer,
+  type UserRole,
   type VolunteerIdentity,
 } from '../lib/identity.js';
 import {
@@ -43,9 +47,10 @@ export function App(): React.ReactElement {
   const { pushToast } = useToast();
 
   const [identity, setIdentity] = useState<VolunteerIdentity | null>(() => getVolunteerIdentity());
+  const [role, setRole] = useState<UserRole>(() => getUserRole());
   const [editingCallsign, setEditingCallsign] = useState<boolean>(false);
+  const [modalPreferredTab, setModalPreferredTab] = useState<UserRole | undefined>(undefined);
   const [mobileTab, setMobileTab] = useState<MobileTab>('points');
-  const [searchQuery, setSearchQuery] = useState<string>('');
 
   const [claimingBundle, setClaimingBundle] = useState<Bundle | null>(null);
   const [reassigningBundle, setReassigningBundle] = useState<Bundle | null>(null);
@@ -172,39 +177,6 @@ export function App(): React.ReactElement {
     [identity?.volunteerId, dashboard?.bundles],
   );
 
-  const q = searchQuery.trim().toLowerCase();
-  const filteredPoints = useMemo(() => {
-    if (!dashboard) return [];
-    if (!q) return dashboard.points;
-    return dashboard.points.filter(
-      (p) =>
-        p.name.toLowerCase().includes(q) ||
-        p.area.toLowerCase().includes(q) ||
-        dashboard.bundles.some(
-          (b) => b.pointId === p.pointId && b.bundleId.toLowerCase().includes(q),
-        ),
-    );
-  }, [dashboard, q]);
-
-  const filteredShelters = useMemo(() => {
-    if (!dashboard) return [];
-    if (!q) return dashboard.shelters;
-    return dashboard.shelters.filter(
-      (s) => s.name.toLowerCase().includes(q) || s.area.toLowerCase().includes(q),
-    );
-  }, [dashboard, q]);
-
-  const filteredBundles = useMemo(() => {
-    if (!dashboard) return [];
-    if (!q) return dashboard.bundles;
-    return dashboard.bundles.filter(
-      (b) =>
-        b.bundleId.toLowerCase().includes(q) ||
-        b.itemType.toLowerCase().includes(q) ||
-        (b.claimedByName?.toLowerCase().includes(q) ?? false),
-    );
-  }, [dashboard, q]);
-
   const anyPending =
     claimMutation.isPending ||
     releaseMutation.isPending ||
@@ -215,11 +187,14 @@ export function App(): React.ReactElement {
     <div className="flex min-h-screen flex-col bg-bg text-ink">
       <Header
         identity={identity}
+        role={role}
         lastSyncedAt={dashboardQuery.dataUpdatedAt || null}
-        activeClaimsCount={activeClaims.length}
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
         onEditCallsign={() => {
+          setModalPreferredTab(undefined);
+          setEditingCallsign(true);
+        }}
+        onOpenAdminLogin={() => {
+          setModalPreferredTab('admin');
           setEditingCallsign(true);
         }}
       />
@@ -279,7 +254,6 @@ export function App(): React.ReactElement {
                   <HeroDispatchBanner
                     pointsCount={dashboard.points.length}
                     sheltersCount={dashboard.shelters.length}
-                    activeClaimsCount={activeClaims.length}
                     stats={dashboard.stats}
                   />
 
@@ -294,44 +268,43 @@ export function App(): React.ReactElement {
                   {/* 4 Colored Stat Tiles */}
                   <StatsStrip stats={dashboard.stats} />
 
-                  {/* Desktop & Tablet: 3-column equal-height Collection Points */}
-                  <div className="hidden md:block">
+                  {/* Desktop & Tablet: Combined Pick up & Drop off Panels side-by-side */}
+                  <div className="hidden md:grid md:grid-cols-2 md:items-start md:gap-4">
                     <PointsPanel
-                      points={filteredPoints}
-                      bundles={filteredBundles}
+                      points={dashboard.points}
+                      bundles={dashboard.bundles}
                       onClaimBundle={(bundle) => {
                         setClaimingBundle(bundle);
                       }}
                     />
+                    <SheltersPanel shelters={dashboard.shelters} points={dashboard.points} />
                   </div>
 
-                  {/* Desktop & Tablet: Balanced 12-column Bento (7 cols 2x2 Shelters | 5 cols Activity + Tools) */}
+                  {/* Desktop & Tablet: Activity Feed + Runner Tools + Atomic Claims */}
                   <div className="hidden md:grid md:grid-cols-1 md:items-stretch md:gap-4 lg:grid-cols-12">
-                    <div className="lg:col-span-7">
-                      <SheltersPanel shelters={filteredShelters} />
-                    </div>
-
-                    <div className="flex flex-col gap-4 lg:col-span-5">
+                    <div className="flex flex-col lg:col-span-7">
                       <ActivityFeed
                         events={eventsQuery.data?.events ?? []}
                         isLoading={eventsQuery.isLoading}
                         isError={eventsQuery.isError}
                       />
+                    </div>
 
-                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <Card className="flex flex-col justify-between gap-3 bg-yellow p-4">
-                          <h2 className="text-base font-extrabold text-ink">Runner Tools</h2>
-                          <div className="space-y-2">
-                            <Link
-                              to="/runs"
-                              className="tech-btn tech-btn-secondary tech-focus flex w-full items-center justify-between px-3 text-sm"
-                            >
-                              <span className="inline-flex items-center gap-1.5">
-                                <PackageCheck className="h-4 w-4 text-blue" aria-hidden="true" />
-                                My Runs ({activeClaims.length})
-                              </span>
-                              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                            </Link>
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-5">
+                      <Card className="flex flex-col justify-between gap-3 bg-yellow p-4">
+                        <h2 className="text-base font-extrabold text-ink">Runner Tools</h2>
+                        <div className="space-y-2">
+                          <Link
+                            to="/runs"
+                            className="tech-btn tech-btn-secondary tech-focus flex w-full items-center justify-between px-3 text-sm"
+                          >
+                            <span className="inline-flex items-center gap-1.5">
+                              <PackageCheck className="h-4 w-4 text-blue" aria-hidden="true" />
+                              My Runs
+                            </span>
+                            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                          </Link>
+                          {role === 'admin' && (
                             <Link
                               to="/admin"
                               className="tech-btn tech-btn-secondary tech-focus flex w-full items-center justify-between px-3 text-sm"
@@ -342,48 +315,48 @@ export function App(): React.ReactElement {
                               </span>
                               <ArrowRight className="h-4 w-4" aria-hidden="true" />
                             </Link>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                void invalidateAll();
-                              }}
-                              className="tech-btn tech-btn-secondary tech-focus flex w-full items-center justify-between px-3 text-sm"
-                            >
-                              <span className="inline-flex items-center gap-1.5">
-                                <RefreshCw className="h-4 w-4 text-blue" aria-hidden="true" />
-                                Sync Now
-                              </span>
-                              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                            </button>
-                          </div>
-                        </Card>
-
-                        <Card className="flex flex-col justify-between bg-blue p-4 text-surface">
-                          <div>
-                            <Zap className="h-5 w-5 text-yellow" aria-hidden="true" />
-                            <div className="mt-2 text-lg font-extrabold leading-snug">
-                              Atomic Claims, Zero Drift.
-                            </div>
-                            <p className="mt-1 text-sm font-medium text-surface/90">
-                              Every claim and reassignment runs inside DynamoDB transactions.
-                            </p>
-                          </div>
-                          <Link
-                            to="/runs"
-                            className="tech-btn tech-btn-primary tech-focus mt-3 flex items-center justify-center gap-1.5 text-sm"
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              void invalidateAll();
+                            }}
+                            className="tech-btn tech-btn-secondary tech-focus flex w-full items-center justify-between px-3 text-sm"
                           >
-                            <span>Open My Runs</span>
+                            <span className="inline-flex items-center gap-1.5">
+                              <RefreshCw className="h-4 w-4 text-blue" aria-hidden="true" />
+                              Sync Now
+                            </span>
                             <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                          </Link>
-                        </Card>
-                      </div>
+                          </button>
+                        </div>
+                      </Card>
+
+                      <Card className="flex flex-col justify-between bg-blue p-4 text-surface">
+                        <div>
+                          <Zap className="h-5 w-5 text-yellow" aria-hidden="true" />
+                          <div className="mt-2 text-lg font-extrabold leading-snug">
+                            Atomic Claims, Zero Drift.
+                          </div>
+                          <p className="mt-1 text-sm font-medium text-surface/90">
+                            Every claim and reassignment runs inside DynamoDB transactions.
+                          </p>
+                        </div>
+                        <Link
+                          to="/runs"
+                          className="tech-btn tech-btn-primary tech-focus mt-3 flex items-center justify-center gap-1.5 text-sm"
+                        >
+                          <span>Open My Runs</span>
+                          <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                        </Link>
+                      </Card>
                     </div>
                   </div>
 
                   {/* Desktop & Tablet: 4 equal-height Claim Board lanes */}
                   <div className="hidden md:block">
                     <ClaimBoard
-                      bundles={filteredBundles}
+                      bundles={dashboard.bundles}
                       points={dashboard.points}
                       shelters={dashboard.shelters}
                       volunteerId={identity?.volunteerId}
@@ -397,8 +370,8 @@ export function App(): React.ReactElement {
                   <div className="md:hidden">
                     {mobileTab === 'points' && (
                       <PointsPanel
-                        points={filteredPoints}
-                        bundles={filteredBundles}
+                        points={dashboard.points}
+                        bundles={dashboard.bundles}
                         onClaimBundle={(bundle) => {
                           setClaimingBundle(bundle);
                         }}
@@ -406,7 +379,7 @@ export function App(): React.ReactElement {
                     )}
                     {mobileTab === 'board' && (
                       <ClaimBoard
-                        bundles={filteredBundles}
+                        bundles={dashboard.bundles}
                         points={dashboard.points}
                         shelters={dashboard.shelters}
                         volunteerId={identity?.volunteerId}
@@ -415,7 +388,9 @@ export function App(): React.ReactElement {
                         }}
                       />
                     )}
-                    {mobileTab === 'shelters' && <SheltersPanel shelters={filteredShelters} />}
+                    {mobileTab === 'shelters' && (
+                      <SheltersPanel shelters={dashboard.shelters} points={dashboard.points} />
+                    )}
                     {mobileTab === 'feed' && (
                       <ActivityFeed
                         events={eventsQuery.data?.events ?? []}
@@ -463,9 +438,19 @@ export function App(): React.ReactElement {
               path="/admin"
               element={
                 <AdminPage
+                  role={role}
                   points={dashboard.points}
                   shelters={dashboard.shelters}
                   bundles={dashboard.bundles}
+                  onSwitchToAdmin={() => {
+                    setModalPreferredTab('admin');
+                    setEditingCallsign(true);
+                  }}
+                  onSwitchToVolunteer={() => {
+                    saveUserRole('volunteer');
+                    setRole('volunteer');
+                    pushToast('Switched to Volunteer view', 'info');
+                  }}
                 />
               }
             />
@@ -502,22 +487,35 @@ export function App(): React.ReactElement {
       </nav>
 
       <Footer
-        activeClaimsCount={activeClaims.length}
         pointsCount={dashboard?.points.length ?? 0}
         sheltersCount={dashboard?.shelters.length ?? 0}
       />
 
       <CallsignModal
-        open={identity === null || editingCallsign}
+        open={(identity === null && role !== 'admin') || editingCallsign}
         initialCallsign={identity?.callsign ?? ''}
-        allowClose={identity !== null}
+        initialRole={role}
+        preferredTab={modalPreferredTab}
+        allowClose={identity !== null || role === 'admin'}
         onClose={() => {
           setEditingCallsign(false);
+          setModalPreferredTab(undefined);
         }}
-        onSave={(callsign) => {
-          const saved = saveVolunteerCallsign(callsign);
+        onSaveVolunteer={(volunteer) => {
+          const saved = selectFixedVolunteer(volunteer);
+          saveUserRole('volunteer');
           setIdentity(saved);
+          setRole('volunteer');
           setEditingCallsign(false);
+          setModalPreferredTab(undefined);
+        }}
+        onSaveAdmin={(adminKey) => {
+          saveSessionAdminKey(adminKey);
+          saveUserRole('admin');
+          setRole('admin');
+          setEditingCallsign(false);
+          setModalPreferredTab(undefined);
+          pushToast('Signed in as Admin', 'success');
         }}
       />
 

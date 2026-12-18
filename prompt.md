@@ -7,6 +7,7 @@
 ## 0. Agent Operating Rules (non-negotiable)
 
 ### 0.1 No hallucination
+
 - Never invent APIs, package names, CLI flags, SAM/CloudFormation properties or AWS SDK method signatures. If you are not 100% sure, **verify in the official documentation** (AWS docs, SAM docs, npm registry, library docs) using your browsing or search tools before using it.
 - If something cannot be verified, say so explicitly in your reply and choose the most conservative documented alternative. Do not guess.
 - Never claim something works or passes unless you actually ran it and saw the output. Paste real command output when reporting results. Never fabricate test results.
@@ -14,6 +15,7 @@
 - Do not pin dependency versions from memory. Install with the package manager, then check the resolved versions. Use current stable releases.
 
 ### 0.2 Code quality
+
 - **Production-level code only.** No placeholder logic, no `TODO` stubs, no commented-out code, no dead code, no mock data outside the seed module, no `console.log` (use the structured logger).
 - **DRY.** Any logic used twice lives in one place. Types and validation schemas are shared between frontend and backend through `packages/shared`. Never duplicate them.
 - **TypeScript strict everywhere**: `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`. No `any`, no unchecked `as` casts, no non-null assertions (`!`) without a justification comment.
@@ -24,6 +26,7 @@
 - Comments explain **why**, never **what**.
 
 ### 0.3 Process
+
 - Work through the phases in Section 12 in order. After each phase, run `typecheck`, `lint` and `test`, fix every failure, and report the real results.
 - Start with Phase 0: write `docs/PLAN.md` (architecture, file tree, task list). Then proceed without waiting unless you hit a blocking question.
 - Commit-sized, focused changes. Do not refactor unrelated files.
@@ -35,14 +38,17 @@
 **Blanket Run** is a real-time coordination platform for a volunteer group that collects donated blankets and jackets and delivers them to shelters during winter (context: Delhi NCR cold waves).
 
 Three things must always be visible and correct:
+
 1. **What each collection point has** (stock of blankets and jackets).
 2. **What each shelter still needs** (live, remaining need).
 3. **Which pickups volunteers have claimed** (who, what, for which shelter, status).
 
 ### 1.1 The hard problem (this is the core of the project)
+
 > Keep stock accurate when **two volunteers claim the same bundle**, or when **a shelter's needs change mid-route**.
 
 The system must make these states **impossible**, not merely unlikely:
+
 - A bundle claimed by two volunteers.
 - A shelter's reserved quantity exceeding its need through concurrent claims.
 - Stock/need numbers drifting out of sync after a release, reassignment, delivery or need edit.
@@ -56,6 +62,7 @@ Every architectural choice below exists to solve this. Do not weaken it.
 ## 2. Scope
 
 ### In scope (MVP, must be complete and polished)
+
 1. Live dashboard: collection point stock, shelter needs, claim board, activity feed, summary stats.
 2. Volunteer identity (callsign, no password): claim, release, deliver, reassign.
 3. Atomic claim with conflict handling (409 plus alternatives).
@@ -64,27 +71,29 @@ Every architectural choice below exists to solve this. Do not weaken it.
 6. Seed and reset tooling, concurrency test script, README with architecture diagram.
 
 ### Out of scope (do NOT build)
+
 Real map tiles or turn-by-turn routing, SMS/email/push, payments, full user accounts or Cognito, multi-tenant support, i18n, native mobile apps.
 
 ---
 
 ## 3. Fixed Tech Stack
 
-| Layer | Choice |
-|---|---|
-| Language | TypeScript (strict) everywhere |
-| Frontend | React + Vite, React Router, TanStack Query, Tailwind CSS, Zod |
-| API | **API Gateway HTTP API** to **AWS Lambda** (Node.js, latest Lambda-supported LTS runtime; verify in docs) |
-| Database | **Amazon DynamoDB** (on-demand), **DynamoDB Streams** enabled on Shelters |
-| IaC | **AWS SAM** (`template.yaml`), esbuild build method |
-| SDK | AWS SDK v3 (`@aws-sdk/client-dynamodb`, `@aws-sdk/lib-dynamodb`) |
-| Logging | AWS Lambda Powertools Logger |
-| Testing | Vitest (unit and integration), plus a standalone concurrency test script |
-| Tooling | ESLint, Prettier, npm workspaces |
+| Layer    | Choice                                                                                                    |
+| -------- | --------------------------------------------------------------------------------------------------------- |
+| Language | TypeScript (strict) everywhere                                                                            |
+| Frontend | React + Vite, React Router, TanStack Query, Tailwind CSS, Zod                                             |
+| API      | **API Gateway HTTP API** to **AWS Lambda** (Node.js, latest Lambda-supported LTS runtime; verify in docs) |
+| Database | **Amazon DynamoDB** (on-demand), **DynamoDB Streams** enabled on Shelters                                 |
+| IaC      | **AWS SAM** (`template.yaml`), esbuild build method                                                       |
+| SDK      | AWS SDK v3 (`@aws-sdk/client-dynamodb`, `@aws-sdk/lib-dynamodb`)                                          |
+| Logging  | AWS Lambda Powertools Logger                                                                              |
+| Testing  | Vitest (unit and integration), plus a standalone concurrency test script                                  |
+| Tooling  | ESLint, Prettier, npm workspaces                                                                          |
 
 Fonts are self-hosted via `@fontsource` packages. **No external CDNs** at runtime.
 
 ### 3.1 Local development (everything must run on this machine)
+
 - **Database:** DynamoDB Local (verify the current recommended setup in the docs; Docker or the downloadable jar). A script creates the four tables and the GSI locally using the same key schema as `template.yaml`. Derive both from one source of truth where practical so they cannot drift.
 - **API:** run the handlers locally, either with `sam local start-api` pointed at DynamoDB Local or a documented equivalent. Verify the exact flags and environment-variable mechanism in the docs.
 - **Stream reconcile locally:** Lambda event source mappings do not fire locally. Provide a **dev-only** script `scripts/local-stream-poller.ts` that reads the Shelters stream from DynamoDB Local (verify the DynamoDB Streams client API in the docs) and invokes the **same** stream handler code used in production. It must not contain duplicated business logic and must not be bundled into the Lambda artifacts.
@@ -133,10 +142,13 @@ blanket-run/
 All tables: `PAY_PER_REQUEST`, point-in-time recovery enabled, server-side encryption on.
 
 ### 5.1 `Points`
+
 PK `pointId` (S). Attributes: `name`, `area`, `lat`, `lng`.
 
 ### 5.2 `Shelters` (Streams: `NEW_AND_OLD_IMAGES`)
+
 PK `shelterId` (S). Attributes:
+
 - `name`, `area`, `lat`, `lng`
 - `needs`: map `{ blanket: N, jacket: N }`, the total outstanding need
 - `reserved`: map, quantity currently held by active claims (CLAIMED or AT_RISK)
@@ -147,7 +159,9 @@ PK `shelterId` (S). Attributes:
 **Why `remaining` is stored:** DynamoDB condition expressions cannot do arithmetic, so `needs - reserved >= qty` cannot be checked in a condition. The invariant `remaining = needs - reserved` is therefore maintained by **every** write path using update-expression arithmetic. Centralise these update expressions in one module (`domain/shelterExpressions.ts`) so the invariant cannot be broken by a stray write.
 
 ### 5.3 `Bundles`
+
 PK `bundleId` (S). Attributes:
+
 - `pointId`, `itemType` (`blanket` | `jacket`), `qty` (N, positive integer)
 - `status`: `AVAILABLE | CLAIMED | AT_RISK | DELIVERED`
 - `claimedBy` (volunteerId), `claimedByName`, `shelterId`, `claimedAt`, `flaggedAt`, `deliveredAt`
@@ -155,6 +169,7 @@ PK `bundleId` (S). Attributes:
 - **GSI `shelterId-index`**: PK `shelterId`, SK `claimedAt`. It is sparse: releasing a claim REMOVEs `shelterId`, `claimedBy`, `claimedByName`, `claimedAt`, `flaggedAt`.
 
 ### 5.4 `Events` (activity feed and audit log)
+
 PK `pk` (S, constant `"FEED"`), SK `sk` (S, `<ISO timestamp>#<uuid>`). Attributes: `type`, `actorName`, `payload` (structured map, never pre-formatted text), `expiresAt` (TTL, 7 days). Event types: `BUNDLE_ADDED`, `BUNDLE_CLAIMED`, `CLAIM_RELEASED`, `CLAIM_REASSIGNED`, `BUNDLE_DELIVERED`, `SHELTER_NEEDS_UPDATED`, `CLAIM_FLAGGED_AT_RISK`, `CLAIM_UNFLAGGED`. A single constant partition key is acceptable at this scale; document that trade-off in `DECISIONS.md`.
 
 ---
@@ -164,34 +179,44 @@ PK `pk` (S, constant `"FEED"`), SK `sk` (S, `<ISO timestamp>#<uuid>`). Attribute
 All mutations that touch more than one item use **`TransactWriteItems`**, always including an `Events` Put so the audit log can never disagree with the state. Always set `ReturnValuesOnConditionCheckFailure: ALL_OLD` on each item so failures can be attributed precisely. Always pass a `ClientRequestToken` derived from the client-supplied request id so network retries are idempotent (handle `IdempotentParameterMismatchException`).
 
 ### 6.1 Claim: `POST /claims`
+
 Transaction items:
+
 1. **Bundle** Update: set `status = CLAIMED`, `claimedBy`, `claimedByName`, `shelterId`, `claimedAt`. Condition: `status = AVAILABLE`.
 2. **Shelter** Update: `reserved.<type> = reserved.<type> + :qty`, `remaining.<type> = remaining.<type> - :qty`. Condition: `attribute_exists(shelterId) AND remaining.<type> >= :qty`.
 3. **Event** Put.
 
 On `TransactionCanceledException`, map `CancellationReasons[i]` to a domain error:
+
 - index 0 failed: `BUNDLE_UNAVAILABLE`
 - index 1 failed: `SHELTER_NEED_EXCEEDED`
 
 Return HTTP **409** with `{ code, message, alternatives }`. Alternatives are computed by the same function used in 6.5.
 
 ### 6.2 Release: `POST /claims/{bundleId}/release`
+
 Bundle: status to `AVAILABLE`, REMOVE claim attributes. Condition: `claimedBy = :volunteerId AND status IN (CLAIMED, AT_RISK)`. Shelter: `reserved -= qty`, `remaining += qty`. Event.
 
 ### 6.3 Deliver: `POST /claims/{bundleId}/deliver`
+
 Allowed only from `CLAIMED` (an `AT_RISK` bundle must first be reassigned or released). Bundle: `status = DELIVERED`, `deliveredAt`. Condition: `claimedBy = :volunteerId AND status = CLAIMED`. Shelter: `needs -= qty`, `reserved -= qty`, `delivered += qty` (so `remaining` is unchanged), condition `reserved.<type> >= :qty`. Event.
 
 ### 6.4 Reassign: `POST /claims/{bundleId}/reassign`
+
 Single transaction of 4 items: Bundle (`shelterId = :new`, `status = CLAIMED`, clear `flaggedAt`; condition `claimedBy = :volunteerId AND shelterId = :old AND status IN (CLAIMED, AT_RISK)`), old Shelter release, new Shelter reserve (condition `remaining >= qty`), Event.
 
 ### 6.5 Alternatives: `GET /bundles/{bundleId}/alternatives`
+
 Shelters other than the current one with `remaining[type] >= qty`, sorted by haversine distance from the bundle's collection point, top 3, each with `distanceKm` and `remaining`. Pure function in `domain/alternatives.ts`, unit tested.
 
 ### 6.6 Shelter needs update: `PATCH /shelters/{id}/needs` (admin)
+
 Atomic update: `needs.<type> = :n`, `remaining.<type> = :n - reserved.<type>` (arithmetic of a value minus a path is valid in an UpdateExpression; verify in the docs). `remaining` may become negative. That is the **over-subscription signal**. Event.
 
 ### 6.7 AT_RISK reconciliation (DynamoDB Stream Lambda)
+
 Triggered by Shelters stream. In the handler, skip cheaply unless a new image has any `remaining.<type> < 0` or an old image had one. Then run `reconcileShelter(shelterId, itemType)`, which must be **idempotent**, since stream delivery is at-least-once:
+
 - `deficit = -remaining`.
 - Query `shelterId-index` for that shelter and type, status in (CLAIMED, AT_RISK).
 - `atRiskQty` = sum of qty of bundles already AT_RISK.
@@ -202,7 +227,9 @@ Triggered by Shelters stream. In the handler, skip cheaply unless a new image ha
 Event source mapping config: `BisectBatchOnFunctionError`, bounded `MaximumRetryAttempts`, an SQS dead-letter destination, and a CloudWatch alarm on the DLQ.
 
 ### 6.8 Invariants (must be asserted in tests)
+
 For every shelter and item type, at all times:
+
 1. `remaining = needs - reserved`
 2. `reserved = sum(qty of bundles with shelterId = this and status IN (CLAIMED, AT_RISK) and itemType = type)`
 3. A bundle has `claimedBy` set **iff** its status is CLAIMED or AT_RISK (DELIVERED keeps history fields).
@@ -214,18 +241,18 @@ For every shelter and item type, at all times:
 
 Base: HTTP API, JSON only. All responses include `requestId`. Errors: `{ error: { code, message, details? }, requestId }`. Success responses are validated against shared Zod schemas in tests. Set `Cache-Control: no-store` on reads.
 
-| Method | Path | Auth | Purpose |
-|---|---|---|---|
-| GET | `/dashboard` | none | points, shelters, bundles, summary stats, serverTime |
-| GET | `/events?limit=` | none | latest activity (default 30, max 100) |
-| POST | `/claims` | volunteer | `{ bundleId, shelterId, volunteerId, volunteerName, requestId }` |
-| POST | `/claims/{bundleId}/release` | volunteer | `{ volunteerId, requestId }` |
-| POST | `/claims/{bundleId}/deliver` | volunteer | `{ volunteerId, requestId }` |
-| POST | `/claims/{bundleId}/reassign` | volunteer | `{ volunteerId, newShelterId, requestId }` |
-| GET | `/bundles/{bundleId}/alternatives` | none | best other shelters |
-| PATCH | `/shelters/{shelterId}/needs` | admin | `{ needs: { blanket, jacket } }` (non-negative integers) |
-| POST | `/points/{pointId}/bundles` | admin | add a donated bundle |
-| POST | `/admin/reset-demo` | admin | reseed (only when `DEMO_MODE=true`) |
+| Method | Path                               | Auth      | Purpose                                                          |
+| ------ | ---------------------------------- | --------- | ---------------------------------------------------------------- |
+| GET    | `/dashboard`                       | none      | points, shelters, bundles, summary stats, serverTime             |
+| GET    | `/events?limit=`                   | none      | latest activity (default 30, max 100)                            |
+| POST   | `/claims`                          | volunteer | `{ bundleId, shelterId, volunteerId, volunteerName, requestId }` |
+| POST   | `/claims/{bundleId}/release`       | volunteer | `{ volunteerId, requestId }`                                     |
+| POST   | `/claims/{bundleId}/deliver`       | volunteer | `{ volunteerId, requestId }`                                     |
+| POST   | `/claims/{bundleId}/reassign`      | volunteer | `{ volunteerId, newShelterId, requestId }`                       |
+| GET    | `/bundles/{bundleId}/alternatives` | none      | best other shelters                                              |
+| PATCH  | `/shelters/{shelterId}/needs`      | admin     | `{ needs: { blanket, jacket } }` (non-negative integers)         |
+| POST   | `/points/{pointId}/bundles`        | admin     | add a donated bundle                                             |
+| POST   | `/admin/reset-demo`                | admin     | reseed (only when `DEMO_MODE=true`)                              |
 
 **Identity model:** volunteers have no password. The frontend generates a `volunteerId` (UUID) stored in `localStorage` plus a chosen callsign. Ownership is enforced server-side through DynamoDB conditions on `claimedBy`. Document honestly in the README that this is trust-based identity appropriate for a volunteer pilot, and that Cognito is the upgrade path. **Admin routes** require header `x-admin-key`, compared in constant time (`timingSafeEqual`) against a SAM `NoEcho` parameter. Never log the key.
 
@@ -236,13 +263,15 @@ Base: HTTP API, JSON only. All responses include `requestId`. Errors: `{ error: 
 ## 8. Frontend Specification
 
 ### 8.1 Routes
+
 - `/` Ops Board (dashboard, main experience)
 - `/runs` My Runs (the volunteer's claims; also a panel on `/` for desktop)
 - `/admin` Admin console (admin key kept in `sessionStorage`, never `localStorage`)
 
 ### 8.2 Ops Board layout (desktop, 3 columns + header)
+
 - **Header:** BLANKET RUN wordmark, `LIVE` indicator (pulsing dot plus "synced Ns ago"), volunteer callsign chip, link to Admin.
-- **Stats strip:** four tiles: *In stock*, *Claimed*, *Delivered*, *Open need*, with animated number transitions (CSS only).
+- **Stats strip:** four tiles: _In stock_, _Claimed_, _Delivered_, _Open need_, with animated number transitions (CSS only).
 - **Left: Collection Points.** One card per point: name, area, and per-item stock meters (blankets, jackets) showing available quantity, plus a list of its AVAILABLE bundles with a `CLAIM` button each.
 - **Center: Claim Board.** Kanban-style lanes: `AVAILABLE`, `CLAIMED`, `AT_RISK`, `DELIVERED`. Bundle cards show id, item type icon, qty, origin point, and claimer callsign.
 - **Right: Shelters.** One card per shelter: name, area, and a **segmented need bar** per item type (delivered / reserved / remaining), numeric breakdown in mono font, and an "oversubscribed" visual state if `remaining < 0`.
@@ -250,6 +279,7 @@ Base: HTTP API, JSON only. All responses include `requestId`. Errors: `{ error: 
 - **Mobile (< 768px):** bottom tab bar switching between Points, Board, Shelters, Feed; the AT_RISK banner stays sticky above everything.
 
 ### 8.3 Key flows
+
 1. **First visit:** modal "Enter your callsign" (2 to 24 chars, validated). Generates and stores `volunteerId`.
 2. **Claim:** `CLAIM` opens a drawer, "Assign to which shelter?". Eligible shelters (remaining >= qty) are listed by distance; ineligible ones are shown disabled with the reason. Confirm sends `POST /claims` with a fresh `requestId` (reused only if the same attempt is retried). The button is disabled while pending. **No optimistic updates** for claims: show a pending state, then reconcile from the server response and a dashboard refetch.
 3. **Conflict (409):** a `ConflictDialog` with copy specific to `BUNDLE_UNAVAILABLE` ("Another volunteer just claimed this bundle") or `SHELTER_NEED_EXCEEDED` ("This shelter no longer needs that many"), listing the returned alternatives with one-tap claim.
@@ -258,6 +288,7 @@ Base: HTTP API, JSON only. All responses include `requestId`. Errors: `{ error: 
 6. **Admin:** per-shelter, per-item steppers to edit needs (shows resulting `remaining` and a warning preview if it would create over-subscription and how many claims would be flagged); "Add donated bundle" form (point, item type, qty); "Reset demo data" with a confirm dialog.
 
 ### 8.4 Data layer
+
 - Typed API client: all responses parsed with the shared Zod schemas; a single `ApiError` class carrying `code`, `status`, `requestId`.
 - TanStack Query: `/dashboard` and `/events` with `refetchInterval: 5000`, paused when the tab is hidden; mutations invalidate affected queries. Keep server state in Query only. No duplicate global store.
 - Derived values (totals, per-point stock, per-shelter percentages) live in pure, unit-tested selector functions.
@@ -269,27 +300,30 @@ Base: HTTP API, JSON only. All responses include `requestId`. Errors: `{ error: 
 **Feel:** a winter mission-control console. Technical, calm, precise, a little cinematic. Think satellite ground station on a freezing night. **Dark theme only.**
 
 ### 9.1 Tokens (define as CSS variables and map in the Tailwind config)
-| Token | Value |
-|---|---|
-| `--bg` | `#070B12` |
-| `--surface` | `#0D1420` |
-| `--surface-2` | `#121C2B` |
-| `--border` | `#1E2B3E` |
-| `--text` | `#E6EEF8` |
-| `--text-dim` | `#8DA2BC` |
-| `--ice` (primary accent) | `#5CE1FF` |
-| `--ice-glow` | `rgba(92,225,255,0.35)` |
-| `--available` | `#4ADE80` |
-| `--claimed` | `#FBBF24` |
-| `--at-risk` | `#FB4B6B` |
-| `--delivered` | `#7C8CA5` |
+
+| Token                    | Value                   |
+| ------------------------ | ----------------------- |
+| `--bg`                   | `#070B12`               |
+| `--surface`              | `#0D1420`               |
+| `--surface-2`            | `#121C2B`               |
+| `--border`               | `#1E2B3E`               |
+| `--text`                 | `#E6EEF8`               |
+| `--text-dim`             | `#8DA2BC`               |
+| `--ice` (primary accent) | `#5CE1FF`               |
+| `--ice-glow`             | `rgba(92,225,255,0.35)` |
+| `--available`            | `#4ADE80`               |
+| `--claimed`              | `#FBBF24`               |
+| `--at-risk`              | `#FB4B6B`               |
+| `--delivered`            | `#7C8CA5`               |
 
 Verify every text/background pair meets WCAG AA contrast.
 
 ### 9.2 Typography
+
 Headings and body: **Space Grotesk**. All numbers, ids, labels and timestamps: **JetBrains Mono** (tabular numerals). Uppercase micro-labels with letter spacing (e.g. `STOCK`, `REMAINING`).
 
 ### 9.3 Visual language
+
 - Page background: `--bg` with a faint dot grid and a soft radial frost glow (ice-blue) at the top; a very subtle falling-snow particle layer rendered with CSS or canvas at low opacity, disabled under `prefers-reduced-motion` and capped for performance.
 - Cards: `--surface`, 1px `--border`, 12px radius, thin ice-colored top highlight line, hover raises border color to ice with a soft glow.
 - Status pills: small mono uppercase with a colored dot. AT_RISK pulses (CSS animation, reduced-motion safe).
@@ -299,6 +333,7 @@ Headings and body: **Space Grotesk**. All numbers, ids, labels and timestamps: *
 - Empty, loading (skeletons, not spinners) and error states designed for every panel.
 
 ### 9.4 Accessibility
+
 Full keyboard operation, visible focus, ARIA labels on icon buttons, `aria-live="polite"` region for toasts and feed updates, dialogs trap focus and restore it, no information conveyed by color alone.
 
 ---
@@ -312,6 +347,7 @@ Fictional demo data using approximate Delhi NCR coordinates. Label the app "Demo
 **Shelters** (needs blanket / jacket): `s_yamuna` Yamuna Bank Night Shelter (28.6230, 77.2670) 60 / 20; `s_sarai` Sarai Kale Khan Shelter (28.5878, 77.2590) 40 / 30; `s_kashmere` Kashmere Gate Shelter (28.6676, 77.2284) 80 / 10; `s_nizamuddin` Nizamuddin Shelter (28.5880, 77.2500) 30 / 25. Initial `reserved` and `delivered` are 0, `remaining = needs`.
 
 **Bundles** (`bundleId`: type qty):
+
 - Hauz Khas: `b_hk_01` blanket 20, `b_hk_02` blanket 15, `b_hk_03` jacket 10, `b_hk_04` blanket 10, `b_hk_05` jacket 5
 - Saket: `b_sk_01` blanket 25, `b_sk_02` jacket 12, `b_sk_03` blanket 10, `b_sk_04` jacket 8, `b_sk_05` blanket 30
 - Lajpat: `b_lj_01` blanket 40, `b_lj_02` jacket 15, `b_lj_03` blanket 12, `b_lj_04` jacket 6, `b_lj_05` blanket 8

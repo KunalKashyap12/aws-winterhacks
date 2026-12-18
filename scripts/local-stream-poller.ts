@@ -34,9 +34,8 @@ function toLambdaStreamEvent(records: readonly _Record[], streamArn: string): Dy
 }
 
 async function main(): Promise<void> {
-  const { handler: streamReconcileHandler } = await import(
-    '../backend/src/handlers/streamReconcile.js'
-  );
+  const { handler: streamReconcileHandler } =
+    await import('../backend/src/handlers/streamReconcile.js');
 
   const streamsClient = new DynamoDBStreamsClient({
     region: process.env['AWS_REGION'] ?? 'ap-south-1',
@@ -47,9 +46,7 @@ async function main(): Promise<void> {
     },
   });
 
-  const listRes = await streamsClient.send(
-    new ListStreamsCommand({ TableName: SHELTERS_TABLE }),
-  );
+  const listRes = await streamsClient.send(new ListStreamsCommand({ TableName: SHELTERS_TABLE }));
   const streamArn = listRes.Streams?.[0]?.StreamArn;
   if (!streamArn) {
     throw new Error(`No DynamoDB stream found for table ${SHELTERS_TABLE}`);
@@ -90,19 +87,28 @@ async function main(): Promise<void> {
       const currentIter = iterators.get(shardId);
       if (!currentIter) continue;
 
-      const recRes = await streamsClient.send(
-        new GetRecordsCommand({ ShardIterator: currentIter, Limit: 25 }),
-      );
+      try {
+        const recRes = await streamsClient.send(
+          new GetRecordsCommand({ ShardIterator: currentIter, Limit: 25 }),
+        );
 
-      if (recRes.NextShardIterator) {
-        iterators.set(shardId, recRes.NextShardIterator);
-      } else {
-        iterators.delete(shardId);
-      }
+        if (recRes.NextShardIterator) {
+          iterators.set(shardId, recRes.NextShardIterator);
+        } else {
+          iterators.delete(shardId);
+        }
 
-      const records = recRes.Records ?? [];
-      if (records.length > 0) {
-        await streamReconcileHandler(toLambdaStreamEvent(records, streamArn));
+        const records = recRes.Records ?? [];
+        if (records.length > 0) {
+          await streamReconcileHandler(toLambdaStreamEvent(records, streamArn));
+        }
+      } catch (err) {
+        const name = err instanceof Error ? err.name : '';
+        if (name === 'TrimmedDataAccessException' || name === 'ExpiredIteratorException') {
+          iterators.delete(shardId);
+          continue;
+        }
+        throw err;
       }
     }
 

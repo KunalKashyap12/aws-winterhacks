@@ -1,8 +1,7 @@
 import type { Bundle, ItemType } from '@blanket-run/shared';
 
 export type ReconcileAction =
-  | { action: 'FLAG'; bundle: Bundle }
-  | { action: 'UNFLAG'; bundle: Bundle };
+  { action: 'FLAG'; bundle: Bundle } | { action: 'UNFLAG'; bundle: Bundle };
 
 export interface PlanReconcileInput {
   itemType: ItemType;
@@ -16,7 +15,11 @@ export interface PlanReconcileInput {
  * - Flags newest CLAIMED bundles first until `atRiskQty >= deficit`.
  * - Unflags most recently flagged AT_RISK bundles first while `atRiskQty - qty >= deficit`.
  */
-export function planReconcile({ itemType, remaining, bundles }: PlanReconcileInput): ReconcileAction[] {
+export function planReconcile({
+  itemType,
+  remaining,
+  bundles,
+}: PlanReconcileInput): ReconcileAction[] {
   const deficit = Math.max(0, -remaining);
 
   const relevant = bundles.filter(

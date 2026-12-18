@@ -25,8 +25,7 @@ const ZIP_PATH = resolve(LOCAL_DB_DIR, 'dynamodb_local_latest.zip');
 const JAR_PATH = resolve(LOCAL_DB_DIR, 'DynamoDBLocal.jar');
 const LIB_PATH = resolve(LOCAL_DB_DIR, 'DynamoDBLocal_lib');
 
-export const LOCAL_DYNAMO_ENDPOINT =
-  process.env['DYNAMODB_ENDPOINT'] ?? 'http://localhost:8000';
+export const LOCAL_DYNAMO_ENDPOINT = process.env['DYNAMODB_ENDPOINT'] ?? 'http://localhost:8000';
 
 export function createLocalDynamoClient(endpoint = LOCAL_DYNAMO_ENDPOINT): DynamoDBClient {
   return new DynamoDBClient({

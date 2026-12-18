@@ -70,6 +70,9 @@ export const BundleSchema = z.object({
   claimedAt: z.string().optional(),
   flaggedAt: z.string().optional(),
   deliveredAt: z.string().optional(),
+  lastRequestId: z.string().optional(),
+  lastShelterId: z.string().optional(),
+  lastOldShelterId: z.string().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });

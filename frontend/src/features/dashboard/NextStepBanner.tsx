@@ -31,9 +31,8 @@ export function NextStepBanner({
         </span>
       ) : (
         <span>
-          Next step: You have{' '}
-          <strong className="font-mono text-blue">{activeClaimsCount}</strong> active{' '}
-          {activeClaimsCount === 1 ? 'run' : 'runs'}. Deliver{' '}
+          Next step: You have <strong className="font-mono text-blue">{activeClaimsCount}</strong>{' '}
+          active {activeClaimsCount === 1 ? 'run' : 'runs'}. Deliver{' '}
           {activeClaimsCount === 1 ? 'it' : 'them'} from{' '}
           <Link to="/runs" className="tech-focus font-extrabold text-blue underline">
             My Runs
