@@ -1,8 +1,8 @@
-# Blanket Run — Architecture
+# SardiShield — Architecture
 
 ## System Overview
 
-Blanket Run is an event-driven serverless coordination platform built on AWS SAM, API Gateway HTTP API v2, AWS Lambda (`nodejs22.x`), and Amazon DynamoDB with DynamoDB Streams.
+SardiShield is an event-driven serverless coordination platform built on AWS SAM, API Gateway HTTP API v2, AWS Lambda (`nodejs22.x`), and Amazon DynamoDB with DynamoDB Streams.
 
 ```mermaid
 flowchart LR

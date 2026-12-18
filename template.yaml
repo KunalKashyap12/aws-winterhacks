@@ -1,6 +1,6 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
-Description: Blanket Run - Real-time winter relief coordination platform
+Description: SardiShield - Real-time winter relief coordination platform
 
 Parameters:
   AdminKey:
@@ -495,7 +495,7 @@ Resources:
 
 Outputs:
   HttpApiUrl:
-    Description: Base URL for the Blanket Run HTTP API
+    Description: Base URL for the SardiShield HTTP API
     Value: !Sub 'https://${BlanketRunHttpApi}.execute-api.${AWS::Region}.amazonaws.com'
   StreamReconcileDLQUrl:
     Description: SQS Dead-Letter Queue URL for failed stream reconciliation batches

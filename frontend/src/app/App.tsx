@@ -231,7 +231,7 @@ export function App(): React.ReactElement {
           </div>
         ) : dashboardQuery.isError || !dashboard ? (
           <Card className="p-8 text-center">
-            <p className="text-lg font-extrabold text-red">Unable to reach Blanket Run API</p>
+            <p className="text-lg font-extrabold text-red">Unable to reach SardiShield API</p>
             <p className="mt-1 text-sm font-medium text-ink-dim">
               Ensure the local API and DynamoDB Local are running, then try again.
             </p>

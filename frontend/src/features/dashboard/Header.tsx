@@ -52,7 +52,7 @@ export function Header({
               </span>
               <div>
                 <div className="text-base font-extrabold leading-none tracking-tight text-ink">
-                  Blanket Run
+                  SardiShield
                 </div>
                 <div className="text-[11px] font-semibold leading-tight text-ink-dim">
                   Delhi NCR Winter Relief

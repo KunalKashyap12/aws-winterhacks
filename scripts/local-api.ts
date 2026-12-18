@@ -175,7 +175,7 @@ async function main(): Promise<void> {
   });
 
   server.listen(PORT, () => {
-    console.log(`Blanket Run local API listening at http://localhost:${String(PORT)}`);
+    console.log(`SardiShield local API listening at http://localhost:${String(PORT)}`);
     console.log(`DynamoDB endpoint: ${process.env['DYNAMODB_ENDPOINT'] ?? ''}`);
     console.log(`Demo admin key: ${process.env['ADMIN_KEY'] ?? ''}`);
   });

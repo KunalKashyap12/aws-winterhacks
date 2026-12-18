@@ -73,7 +73,7 @@ async function ensureDynamoDbLocalJar(): Promise<void> {
   }
 }
 
-async function waitForDynamoReady(client: DynamoDBClient, timeoutMs = 15000): Promise<void> {
+async function waitForDynamoReady(client: DynamoDBClient, timeoutMs = 45000): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     try {

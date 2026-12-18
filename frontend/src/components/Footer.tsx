@@ -17,7 +17,7 @@ export function Footer({ pointsCount, sheltersCount }: FooterProps): React.React
               <span className="flex h-9 w-9 items-center justify-center rounded-lg border-2 border-ink bg-red text-surface shadow-[2px_2px_0_var(--ink)]">
                 <Snowflake size={18} />
               </span>
-              <span className="text-lg font-extrabold tracking-tight text-ink">Blanket Run</span>
+              <span className="text-lg font-extrabold tracking-tight text-ink">SardiShield</span>
             </div>
             <p className="text-sm font-medium text-ink-dim">
               Real-time winter relief coordination for Delhi NCR. Connecting {pointsCount}{' '}
@@ -67,7 +67,7 @@ export function Footer({ pointsCount, sheltersCount }: FooterProps): React.React
         </div>
 
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t-2 border-ink/15 pt-4 text-sm font-semibold text-ink-dim">
-          <span>Blanket Run · Winter Relief Dispatch</span>
+          <span>SardiShield · Winter Relief Dispatch</span>
           <Link to="/coverage" className="tech-focus font-bold text-blue hover:underline">
             View Shelter Coverage &amp; Priority →
           </Link>

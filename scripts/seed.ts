@@ -8,7 +8,7 @@ async function main(): Promise<void> {
   await ensureAllLocalTables();
   const result = await seedDemo();
   console.log(
-    `Seeded Blanket Run demo data: ${String(result.pointsCount)} points, ${String(result.sheltersCount)} shelters, ${String(result.bundlesCount)} bundles.`,
+    `Seeded SardiShield demo data: ${String(result.pointsCount)} points, ${String(result.sheltersCount)} shelters, ${String(result.bundlesCount)} bundles.`,
   );
 }
 

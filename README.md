@@ -1,4 +1,4 @@
-# Blanket Run
+# SardiShield
 
 Real-time winter relief coordination platform for volunteer blanket and jacket distribution (Delhi NCR cold wave pilot). Built with TypeScript, React + Vite, Tailwind CSS ("Frostline Ops" dark UI), AWS SAM, API Gateway HTTP API v2, AWS Lambda (`nodejs22.x`), and Amazon DynamoDB + DynamoDB Streams.
 
