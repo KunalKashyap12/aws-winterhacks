@@ -8,7 +8,7 @@ export interface FooterProps {
 
 export function Footer({ pointsCount, sheltersCount }: FooterProps): React.ReactElement {
   return (
-    <footer className="mt-8 border-t-2 border-ink bg-surface">
+    <footer className="mt-8 border-t-2 border-ink bg-surface pb-16 md:pb-0">
       <div className="mx-auto max-w-[1280px] px-4 py-8 sm:px-6">
         <div className="grid grid-cols-1 gap-6 md:grid-cols-12">
           {/* Brand column */}
