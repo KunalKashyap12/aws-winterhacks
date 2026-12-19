@@ -1,4 +1,4 @@
-# Blanket Run — Delhi NCR Winter Relief Dispatch
+# SardiShield — Delhi NCR Winter Relief Dispatch
 
 Real-time winter relief coordination platform for volunteer blanket and jacket distribution across Delhi NCR night shelters. Built with **TypeScript**, **React + Vite**, **Tailwind CSS**, **AWS SAM**, **API Gateway HTTP API v2**, **AWS Lambda (`nodejs22.x`)**, and **Amazon DynamoDB + DynamoDB Streams**.
 
@@ -11,7 +11,7 @@ Coordinating volunteer relief runs during a cold wave has two classic race condi
 1. **Double-claims on the same donation pack:** Two volunteers tap **Claim** on the same bundle at the same time.
 2. **Mid-route shelter changes:** A coordinator lowers a shelter's need (or another delivery arrives) while a volunteer is already en route.
 
-**Blanket Run** solves both with **atomic DynamoDB transactions** (`TransactWriteCommand`) and **DynamoDB Stream reconciliation**:
+**SardiShield** solves both with **atomic DynamoDB transactions** (`TransactWriteCommand`) and **DynamoDB Stream reconciliation**:
 
 - Every claim, release, delivery, and reassignment executes atomically across `Bundles`, `Shelters`, and `Events` with `ConditionExpression` guards and `ClientRequestToken` idempotency.
 - If a shelter's `remaining = needs - reserved` drops below `0`, the DynamoDB Stream handler (`backend/src/handlers/streamReconcile.ts`) automatically flags the newest excess active claims as `AT_RISK` so volunteers can reassign or release them in one tap.
@@ -62,7 +62,7 @@ stateDiagram-v2
 - **Volunteer Roster & Parcel Trace**: Lists all 5 volunteers with their active (`Going to`) and completed (`Delivered`) parcels.
 - **Shelter Needs & Donations**: Adjust shelter blanket/jacket targets, add donated bundles, or reset the demo dataset.
 
-![Blanket Run Admin Console](docs/images/admin-console.png)
+![SardiShield Admin Console](docs/images/admin-console.png)
 
 ---
 
