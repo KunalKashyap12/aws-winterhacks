@@ -71,104 +71,112 @@ export async function claimBundle(input: ClaimRequest): Promise<ClaimResult> {
   }
 
   const now = new Date().toISOString();
+  const maxAttempts = 3;
 
-  const tx = buildClaimTransaction({
-    tables: getTableNames(),
-    bundleId: bundle.bundleId,
-    pointId: bundle.pointId,
-    itemType: bundle.itemType,
-    qty: bundle.qty,
-    shelterId: targetShelter.shelterId,
-    shelterName: targetShelter.name,
-    volunteerId: input.volunteerId,
-    volunteerName: input.volunteerName,
-    requestId: input.requestId,
-    now,
-  });
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const tx = buildClaimTransaction({
+      tables: getTableNames(),
+      bundleId: bundle.bundleId,
+      pointId: bundle.pointId,
+      itemType: bundle.itemType,
+      qty: bundle.qty,
+      shelterId: targetShelter.shelterId,
+      shelterName: targetShelter.name,
+      volunteerId: input.volunteerId,
+      volunteerName: input.volunteerName,
+      requestId: input.requestId,
+      now,
+    });
 
-  try {
-    await getDocClient().send(new TransactWriteCommand(tx));
-  } catch (err) {
-    if (err instanceof IdempotentParameterMismatchException) {
-      const latestBundle = await getBundleOrThrow(bundle.bundleId);
-      if (
-        latestBundle.lastRequestId === input.requestId &&
-        latestBundle.status === 'CLAIMED' &&
-        latestBundle.claimedBy === input.volunteerId &&
-        latestBundle.shelterId === input.shelterId
-      ) {
-        const latestShelter = await getShelterOrThrow(targetShelter.shelterId);
-        return { ok: true, bundle: latestBundle, shelter: latestShelter };
-      }
-      throw new IdempotencyMismatchError();
-    }
-    if (err instanceof TransactionCanceledException) {
-      const reasons = err.CancellationReasons ?? [];
-      const bundleFailed = reasons[0]?.Code === 'ConditionalCheckFailed';
-      const shelterFailed = reasons[1]?.Code === 'ConditionalCheckFailed';
-      const hasTxConflict = reasons.some((r) => r.Code === 'TransactionConflict');
-
-      if (bundleFailed || shelterFailed) {
-        const [point, shelters] = await Promise.all([
-          getPointOrThrow(bundle.pointId),
-          scanAllShelters(),
-        ]);
-
-        if (bundleFailed) {
-          return {
-            ok: false,
-            code: 'BUNDLE_UNAVAILABLE',
-            message: 'Another volunteer just claimed this bundle',
-            alternatives: [],
-          };
+    try {
+      await getDocClient().send(new TransactWriteCommand(tx));
+      break;
+    } catch (err) {
+      if (err instanceof IdempotentParameterMismatchException) {
+        const latestBundle = await getBundleOrThrow(bundle.bundleId);
+        if (
+          latestBundle.lastRequestId === input.requestId &&
+          latestBundle.status === 'CLAIMED' &&
+          latestBundle.claimedBy === input.volunteerId &&
+          latestBundle.shelterId === input.shelterId
+        ) {
+          const latestShelter = await getShelterOrThrow(targetShelter.shelterId);
+          return { ok: true, bundle: latestBundle, shelter: latestShelter };
         }
-
-        const alternatives = computeAlternatives({
-          bundle,
-          point,
-          shelters,
-          excludeShelterId: targetShelter.shelterId,
-        });
-        return {
-          ok: false,
-          code: 'SHELTER_NEED_EXCEEDED',
-          message: 'This shelter no longer needs that many',
-          alternatives,
-        };
+        throw new IdempotencyMismatchError();
       }
+      if (err instanceof TransactionCanceledException) {
+        const reasons = err.CancellationReasons ?? [];
+        const bundleFailed = reasons[0]?.Code === 'ConditionalCheckFailed';
+        const shelterFailed = reasons[1]?.Code === 'ConditionalCheckFailed';
+        const hasTxConflict = reasons.some((r) => r.Code === 'TransactionConflict');
 
-      if (hasTxConflict) {
-        const [latestBundle, latestShelter, point, shelters] = await Promise.all([
-          getBundleOrThrow(bundle.bundleId),
-          getShelterOrThrow(targetShelter.shelterId),
-          getPointOrThrow(bundle.pointId),
-          scanAllShelters(),
-        ]);
-        if (latestBundle.status !== 'AVAILABLE') {
-          return {
-            ok: false,
-            code: 'BUNDLE_UNAVAILABLE',
-            message: 'Another volunteer just claimed this bundle',
-            alternatives: [],
-          };
-        }
-        if (latestShelter.remaining[latestBundle.itemType] < latestBundle.qty) {
+        if (bundleFailed || shelterFailed) {
+          const [point, shelters] = await Promise.all([
+            getPointOrThrow(bundle.pointId),
+            scanAllShelters(),
+          ]);
+
+          if (bundleFailed) {
+            return {
+              ok: false,
+              code: 'BUNDLE_UNAVAILABLE',
+              message: 'Another volunteer just claimed this bundle',
+              alternatives: [],
+            };
+          }
+
+          const alternatives = computeAlternatives({
+            bundle,
+            point,
+            shelters,
+            excludeShelterId: targetShelter.shelterId,
+          });
           return {
             ok: false,
             code: 'SHELTER_NEED_EXCEEDED',
             message: 'This shelter no longer needs that many',
-            alternatives: computeAlternatives({
-              bundle: latestBundle,
-              point,
-              shelters,
-              excludeShelterId: targetShelter.shelterId,
-            }),
+            alternatives,
           };
         }
-        throw new ConflictError('Bundle or shelter was updated concurrently; please retry');
+
+        if (hasTxConflict) {
+          if (attempt < maxAttempts) {
+            await new Promise((r) => setTimeout(r, 40 + Math.floor(Math.random() * 80)));
+            continue;
+          }
+          const [latestBundle, latestShelter, point, shelters] = await Promise.all([
+            getBundleOrThrow(bundle.bundleId),
+            getShelterOrThrow(targetShelter.shelterId),
+            getPointOrThrow(bundle.pointId),
+            scanAllShelters(),
+          ]);
+          if (latestBundle.status !== 'AVAILABLE') {
+            return {
+              ok: false,
+              code: 'BUNDLE_UNAVAILABLE',
+              message: 'Another volunteer just claimed this bundle',
+              alternatives: [],
+            };
+          }
+          if (latestShelter.remaining[latestBundle.itemType] < latestBundle.qty) {
+            return {
+              ok: false,
+              code: 'SHELTER_NEED_EXCEEDED',
+              message: 'This shelter no longer needs that many',
+              alternatives: computeAlternatives({
+                bundle: latestBundle,
+                point,
+                shelters,
+                excludeShelterId: targetShelter.shelterId,
+              }),
+            };
+          }
+          throw new ConflictError('Bundle or shelter was updated concurrently; please retry');
+        }
       }
+      throw err;
     }
-    throw err;
   }
 
   const [updatedBundle, updatedShelter] = await Promise.all([
