@@ -72,22 +72,21 @@ export async function claimBundle(input: ClaimRequest): Promise<ClaimResult> {
 
   const now = new Date().toISOString();
   const maxAttempts = 3;
+  const tx = buildClaimTransaction({
+    tables: getTableNames(),
+    bundleId: bundle.bundleId,
+    pointId: bundle.pointId,
+    itemType: bundle.itemType,
+    qty: bundle.qty,
+    shelterId: targetShelter.shelterId,
+    shelterName: targetShelter.name,
+    volunteerId: input.volunteerId,
+    volunteerName: input.volunteerName,
+    requestId: input.requestId,
+    now,
+  });
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    const tx = buildClaimTransaction({
-      tables: getTableNames(),
-      bundleId: bundle.bundleId,
-      pointId: bundle.pointId,
-      itemType: bundle.itemType,
-      qty: bundle.qty,
-      shelterId: targetShelter.shelterId,
-      shelterName: targetShelter.name,
-      volunteerId: input.volunteerId,
-      volunteerName: input.volunteerName,
-      requestId: input.requestId,
-      now,
-    });
-
     try {
       await getDocClient().send(new TransactWriteCommand(tx));
       break;
