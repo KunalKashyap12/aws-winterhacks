@@ -6,4 +6,4 @@ backend/dist-sam/
 *.log
 .env
 .env.*
-coverage/
+/coverage/
