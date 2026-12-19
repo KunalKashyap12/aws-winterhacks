@@ -80,8 +80,8 @@ export function Header({
             </nav>
           </div>
 
-          <div className="flex items-center gap-2">
-            <span className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full border-2 border-ink bg-green px-3 py-1 font-mono text-xs font-bold text-ink">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex min-h-[34px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border-2 border-ink bg-green px-3 py-1 font-mono text-xs font-bold text-ink">
               <Radio className="h-3.5 w-3.5" aria-hidden="true" />
               <span>LIVE</span>
               {syncedSec !== null && <span>· {syncedSec}s</span>}
@@ -90,7 +90,7 @@ export function Header({
             <button
               type="button"
               onClick={onEditCallsign}
-              className="tech-btn tech-btn-primary tech-focus inline-flex min-h-[34px] items-center gap-1.5 px-3 font-mono text-xs"
+              className="tech-btn tech-btn-primary tech-focus inline-flex min-h-[34px] shrink-0 items-center gap-1.5 whitespace-nowrap px-3 font-mono text-xs"
               title="Switch role or callsign"
             >
               {role === 'admin' ? (
@@ -105,7 +105,7 @@ export function Header({
               <Link
                 to="/admin"
                 aria-label="Admin Console"
-                className="tech-focus flex h-8 w-8 items-center justify-center rounded-lg border-2 border-ink bg-surface-2 text-ink hover:bg-yellow"
+                className="tech-focus flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border-2 border-ink bg-surface-2 text-ink hover:bg-yellow"
               >
                 <Shield className="h-4 w-4" aria-hidden="true" />
               </Link>
@@ -113,7 +113,7 @@ export function Header({
               <button
                 type="button"
                 onClick={onOpenAdminLogin}
-                className="tech-focus inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border-2 border-ink bg-surface-2 px-3 py-1 text-xs font-extrabold text-ink transition-colors hover:bg-yellow"
+                className="tech-focus inline-flex min-h-[34px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border-2 border-ink bg-surface-2 px-3 py-1 text-xs font-extrabold text-ink transition-colors hover:bg-yellow"
               >
                 <Shield className="h-3.5 w-3.5 text-blue" aria-hidden="true" />
                 <span>Admin Login</span>

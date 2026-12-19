@@ -46,13 +46,16 @@ export function StatsStrip({ stats }: StatsStripProps): React.ReactElement {
   ];
 
   return (
-    <section aria-label="Summary statistics" className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+    <section
+      aria-label="Summary statistics"
+      className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4"
+    >
       {tiles.map((tile) => {
         const Icon = tile.icon;
         return (
           <div
             key={tile.label}
-            className={`tech-card tech-card-interactive flex h-full flex-col justify-between p-4 ${tile.cardClass}`}
+            className={`tech-card tech-card-interactive flex h-full min-w-0 flex-col justify-between overflow-hidden p-4 ${tile.cardClass}`}
           >
             <div className="flex items-center justify-between">
               <span className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-ink bg-surface text-ink">
@@ -61,9 +64,9 @@ export function StatsStrip({ stats }: StatsStripProps): React.ReactElement {
               <ArrowUpRight className="h-4 w-4 opacity-80" aria-hidden="true" />
             </div>
 
-            <div className="mt-3">
+            <div className="mt-3 min-w-0">
               <div className="text-sm font-extrabold">{tile.label}</div>
-              <div className="font-mono text-4xl font-extrabold tracking-tight tabular-nums">
+              <div className="font-mono text-3xl font-extrabold tracking-tight tabular-nums sm:text-4xl">
                 {tile.total}
               </div>
               <div className={`mt-1 text-sm font-semibold ${tile.subClass}`}>{tile.detail}</div>

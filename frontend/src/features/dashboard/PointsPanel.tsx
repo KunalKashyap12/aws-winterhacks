@@ -47,13 +47,13 @@ export function PointsPanel({
           onClick={() => {
             openFor('ALL');
           }}
-          className="tech-focus flex w-full items-center justify-between gap-3 rounded-xl border-2 border-ink bg-yellow p-3.5 text-left text-ink shadow-[3px_3px_0_var(--ink)] transition-transform hover:-translate-y-0.5"
+          className="tech-focus flex w-full flex-wrap items-center justify-between gap-3 rounded-xl border-2 border-ink bg-yellow p-3.5 text-left text-ink shadow-[3px_3px_0_var(--ink)] transition-transform hover:-translate-y-0.5 sm:flex-nowrap"
         >
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 items-center gap-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border-2 border-ink bg-surface">
               <Package className="h-5 w-5 text-ink" aria-hidden="true" />
             </span>
-            <div>
+            <div className="min-w-0">
               <h2 className="text-lg font-extrabold tracking-tight text-ink">
                 1. Pick up ({points.length} locations)
               </h2>

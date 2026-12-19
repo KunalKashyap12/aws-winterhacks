@@ -184,7 +184,7 @@ export function App(): React.ReactElement {
     reassignMutation.isPending;
 
   return (
-    <div className="flex min-h-screen flex-col bg-bg text-ink">
+    <div className="flex min-h-screen flex-col overflow-x-hidden bg-bg text-ink">
       <Header
         identity={identity}
         role={role}

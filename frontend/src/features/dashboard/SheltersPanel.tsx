@@ -64,13 +64,13 @@ export function SheltersPanel({ shelters, points = [] }: SheltersPanelProps): Re
           onClick={() => {
             openFor('ALL');
           }}
-          className="tech-focus flex w-full items-center justify-between gap-3 rounded-xl border-2 border-ink bg-blue p-3.5 text-left text-surface shadow-[3px_3px_0_var(--ink)] transition-transform hover:-translate-y-0.5"
+          className="tech-focus flex w-full flex-wrap items-center justify-between gap-3 rounded-xl border-2 border-ink bg-blue p-3.5 text-left text-surface shadow-[3px_3px_0_var(--ink)] transition-transform hover:-translate-y-0.5 sm:flex-nowrap"
         >
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 items-center gap-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border-2 border-ink bg-surface text-ink">
               <Building2 className="h-5 w-5" aria-hidden="true" />
             </span>
-            <div>
+            <div className="min-w-0">
               <h2 className="text-lg font-extrabold tracking-tight text-surface">
                 2. Drop off ({shelters.length} shelters)
               </h2>
