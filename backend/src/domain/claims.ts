@@ -138,6 +138,33 @@ export async function claimBundle(input: ClaimRequest): Promise<ClaimResult> {
       }
 
       if (hasTxConflict) {
+        const [latestBundle, latestShelter, point, shelters] = await Promise.all([
+          getBundleOrThrow(bundle.bundleId),
+          getShelterOrThrow(targetShelter.shelterId),
+          getPointOrThrow(bundle.pointId),
+          scanAllShelters(),
+        ]);
+        if (latestBundle.status !== 'AVAILABLE') {
+          return {
+            ok: false,
+            code: 'BUNDLE_UNAVAILABLE',
+            message: 'Another volunteer just claimed this bundle',
+            alternatives: [],
+          };
+        }
+        if (latestShelter.remaining[latestBundle.itemType] < latestBundle.qty) {
+          return {
+            ok: false,
+            code: 'SHELTER_NEED_EXCEEDED',
+            message: 'This shelter no longer needs that many',
+            alternatives: computeAlternatives({
+              bundle: latestBundle,
+              point,
+              shelters,
+              excludeShelterId: targetShelter.shelterId,
+            }),
+          };
+        }
         throw new ConflictError('Bundle or shelter was updated concurrently; please retry');
       }
     }
