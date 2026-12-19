@@ -64,17 +64,6 @@ export function selectFixedVolunteer(volunteer: FixedVolunteer): VolunteerIdenti
   return identity;
 }
 
-export function saveVolunteerCallsign(callsign: string): VolunteerIdentity {
-  const validCallsign = CallsignSchema.parse(callsign);
-  const existing = getVolunteerIdentity();
-  const identity: VolunteerIdentity = {
-    volunteerId: existing?.volunteerId ?? crypto.randomUUID(),
-    callsign: validCallsign,
-  };
-  window.localStorage.setItem(VOLUNTEER_STORAGE_KEY, JSON.stringify(identity));
-  return identity;
-}
-
 export function getSessionAdminKey(): string {
   try {
     return window.sessionStorage.getItem(ADMIN_SESSION_KEY) ?? '';

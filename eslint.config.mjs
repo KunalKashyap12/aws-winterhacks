@@ -7,10 +7,12 @@ export default tseslint.config(
     ignores: [
       '**/node_modules/**',
       '**/dist/**',
+      '**/dist-sam/**',
       '**/.aws-sam/**',
       '**/.local/**',
       '**/coverage/**',
       'eslint.config.mjs',
+      'backend/scripts/*.mjs',
       '**/*.config.js',
       '**/*.config.ts',
     ],

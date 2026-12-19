@@ -1,21 +1,94 @@
-# SardiShield
+# Blanket Run — Delhi NCR Winter Relief Dispatch
 
-Real-time winter relief coordination platform for volunteer blanket and jacket distribution (Delhi NCR cold wave pilot). Built with TypeScript, React + Vite, Tailwind CSS ("Frostline Ops" dark UI), AWS SAM, API Gateway HTTP API v2, AWS Lambda (`nodejs22.x`), and Amazon DynamoDB + DynamoDB Streams.
+Real-time winter relief coordination platform for volunteer blanket and jacket distribution across Delhi NCR night shelters. Built with **TypeScript**, **React + Vite**, **Tailwind CSS**, **AWS SAM**, **API Gateway HTTP API v2**, **AWS Lambda (`nodejs22.x`)**, and **Amazon DynamoDB + DynamoDB Streams**.
 
-## Architecture & Consistency Design
+---
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the Mermaid system diagram and detailed walkthrough of how `TransactWriteItems`, `remaining = needs - reserved` expressions, `ClientRequestToken` idempotency, and DynamoDB Stream `AT_RISK` reconciliation prevent double-claims and over-reservation.
+## Core Problem & How It Works
+
+Coordinating volunteer relief runs during a cold wave has two classic race conditions:
+
+1. **Double-claims on the same donation pack:** Two volunteers tap **Claim** on the same bundle at the same time.
+2. **Mid-route shelter changes:** A coordinator lowers a shelter's need (or another delivery arrives) while a volunteer is already en route.
+
+**Blanket Run** solves both with **atomic DynamoDB transactions** (`TransactWriteCommand`) and **DynamoDB Stream reconciliation**:
+
+- Every claim, release, delivery, and reassignment executes atomically across `Bundles`, `Shelters`, and `Events` with `ConditionExpression` guards and `ClientRequestToken` idempotency.
+- If a shelter's `remaining = needs - reserved` drops below `0`, the DynamoDB Stream handler (`backend/src/handlers/streamReconcile.ts`) automatically flags the newest excess active claims as `AT_RISK` so volunteers can reassign or release them in one tap.
+
+---
+
+## System Architecture & Flow
+
+```mermaid
+flowchart LR
+    V["Volunteer / Admin UI\n(React + Vite)"] -->|HTTP API| API["API Gateway HTTP v2\n/ local-api.ts"]
+    API --> L1["Lambda Handlers\ndashboard / claims / bundles / admin / events"]
+    L1 -->|TransactWriteCommand\nConditionExpression + Idempotency| DDB[("DynamoDB Tables\nPoints · Shelters · Bundles · Events")]
+    DDB -->|DynamoDB Stream\nShelters MODIFY| SR["Stream Reconcile Lambda\nstreamReconcile.ts"]
+    SR -->|Flag / Unflag AT_RISK| DDB
+```
+
+### Bundle State Lifecycle
+
+```mermaid
+stateDiagram-v2
+    [*] --> AVAILABLE: Seed / Add Bundle
+    AVAILABLE --> CLAIMED: Volunteer Claim (TransactWrite)
+    CLAIMED --> DELIVERED: Volunteer Deliver (TransactWrite)
+    CLAIMED --> AVAILABLE: Volunteer Release / Admin Force-Release
+    CLAIMED --> AT_RISK: Shelter need drops below reserved (Stream)
+    AT_RISK --> CLAIMED: Need increases (Stream) or Reassigned
+    AT_RISK --> AVAILABLE: Volunteer Release / Admin Force-Release
+```
+
+---
+
+## Key Features
+
+### Volunteer Experience
+- **Home Dispatch Board (`/`)**:
+  - Live summary strip (blankets & jackets ready, on the way, delivered, still needed).
+  - **1. Pick up (Collection Points)** & **2. Drop off (Shelters)** side-by-side panels with area filters and scroll-locked slide-over drawers (`Show all`).
+  - **3. Track: Claim Board** (`Available`, `Claimed`, `At risk`, `Delivered` lanes) + **Recent Activity** feed.
+- **My Runs (`/runs`)**: View active claims, mark bundles **Delivered**, **Reassign** `AT_RISK` claims to shelters with open capacity, or **Release** back to stock.
+- **Shelter Coverage (`/coverage`)**: Live breakdown of shelter needs, delivered counts, on-the-way reservations, and priority coverage percentages.
+- **Fixed Volunteer Roster**: Volunteers sign in by selecting from the 5 fixed profiles (**Aarav**, **Kabir**, **Kunal**, **Meera**, **Rohan**) with persistent `volunteerId` tracking across runs.
+
+### Coordinator / Admin Console (`/admin`)
+- **Role-Gated Access**: Volunteers cannot open the Admin Console; coordinators sign in via **Admin Login** in the header (Coordinator PIN: `2026` in demo mode).
+- **Live Volunteer Runs**: Track every active `CLAIMED` / `AT_RISK` run (`Depot → Shelter`), spot **Delayed (>45m)** claims, and **Force Release** stuck bundles back to stock (`POST /admin/bundles/:bundleId/release`).
+- **High-Priority Shelter Queue**: Ranks shelters by highest remaining deficit and shows which volunteers are currently en route to each shelter.
+- **Volunteer Roster & Parcel Trace**: Lists all 5 volunteers with their active (`Going to`) and completed (`Delivered`) parcels.
+- **Shelter Needs & Donations**: Adjust shelter blanket/jacket targets, add donated bundles, or reset the demo dataset.
+
+![Blanket Run Admin Console](docs/images/admin-console.png)
+
+---
+
+## Repository Structure
+
+| Path | Purpose |
+| --- | --- |
+| `packages/shared` | Shared Zod schemas, TypeScript types, error codes, and DynamoDB table definitions (`dbSchema.ts`). |
+| `backend` | AWS Lambda handlers (`admin`, `bundles`, `claims`, `dashboard`, `events`, `streamReconcile`), DynamoDB transaction builders, and Vitest unit/integration tests. |
+| `frontend` | React 19 + Vite + Tailwind CSS v4 UI (`Home`, `My Runs`, `Shelter Coverage`, `Admin Console`, role-based sign-in). |
+| `scripts` | Local DynamoDB runner (`local-db.ts`), local API wrapper (`local-api.ts`), stream poller (`local-stream-poller.ts`), seed script (`seed.ts`), and race-condition test (`concurrency-test.ts`). |
+| `docs` | [Architecture](docs/ARCHITECTURE.md), [Design Decisions](docs/DECISIONS.md), and screenshots (`docs/images/`). |
+| `template.yaml` | AWS SAM template defining the 4 DynamoDB tables, HTTP API v2 routes, and Lambda functions. |
+
+---
 
 ## Local Development
 
-Prerequisites: **Node.js 22+**, **npm 10+**, and **Java 17+** (for DynamoDB Local). No Docker or AWS account is required to run locally.
+Prerequisites: **Node.js 22+**, **npm 10+**, and **Java 17+** (for DynamoDB Local). No Docker or AWS account is required.
 
 1. **Install dependencies:**
    ```bash
    npm install
    ```
 2. **Start DynamoDB Local (terminal 1):**
-   Downloads the official AWS DynamoDB Local archive into `.local/dynamodb/` on first run and creates the 4 tables (`Points`, `Shelters`, `Bundles`, `Events`) from `packages/shared/src/dbSchema.ts`:
+   Downloads DynamoDB Local into `.local/dynamodb/` on first run and creates the 4 tables (`Points`, `Shelters`, `Bundles`, `Events`):
    ```bash
    npm run dev:db
    ```
@@ -24,11 +97,10 @@ Prerequisites: **Node.js 22+**, **npm 10+**, and **Java 17+** (for DynamoDB Loca
    npm run seed
    ```
 4. **Start the local API server (terminal 2):**
-   Wraps the exact Lambda handlers from `backend/src/handlers/` on `http://localhost:3001`:
+   Runs the Lambda handlers locally on `http://localhost:3001`:
    ```bash
    npm run dev:api
    ```
-   Default dev admin key: `blanket-run-dev-admin-key-2026`
 5. **Start the local stream poller (terminal 3):**
    Polls the DynamoDB Local `Shelters` stream and invokes `backend/src/handlers/streamReconcile.ts`:
    ```bash
@@ -40,43 +112,40 @@ Prerequisites: **Node.js 22+**, **npm 10+**, and **Java 17+** (for DynamoDB Loca
    ```
    Open `http://localhost:5173`.
 
+---
+
 ## Verification Commands
 
-- `npm run typecheck` — Strict TypeScript check across all workspaces (`strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`).
 - `npm run lint` — ESLint strict type-checked rules (`no-console`, no `any`, no `!`).
-- `npm test` — Backend unit + DynamoDB Local integration tests and frontend Vitest suite.
-- `npm run build` — Builds `packages/shared`, `backend`, and `frontend` production bundle.
+- `npm run typecheck` — Strict TypeScript check across all workspaces (`shared`, `backend`, `frontend`, `scripts`).
+- `npm test` — Backend Vitest unit + DynamoDB Local integration tests (requires `dev:db` running on port `8000`) and frontend Vitest suite.
+- `npm run build` — Builds `packages/shared`, `backend`, and `frontend` production bundles.
 - `npm run concurrency` — Fires 25 concurrent claims at one bundle and concurrent claims against a capacity-limited shelter, verifying 1 winner, 24 `BUNDLE_UNAVAILABLE` 409s, and all invariants.
+
+---
 
 ## AWS Deployment (SAM + Amplify Hosting)
 
 1. **Deploy Backend (AWS SAM):**
-
    ```bash
    sam build
    sam deploy --guided
    ```
-
    Set parameters when prompted:
-   - `AdminKey`: secret key (min 16 chars) required in `x-admin-key` for `/shelters/*/needs`, `/points/*/bundles`, `/admin/bundles/*/release`, and `/admin/reset-demo`.
+   - `AdminKey`: secret key (min 16 chars) required in `x-admin-key` for admin endpoints when `DemoMode=false`.
    - `AllowedOrigin`: your AWS Amplify app URL (e.g. `https://main.<app-id>.amplifyapp.com`).
-   - `DemoMode`: `'true'` to enable `POST /admin/reset-demo`, or `'false'` for production.
-     Note the `HttpApiUrl` output.
+   - `DemoMode`: `'true'` to enable `POST /admin/reset-demo` and demo Coordinator PIN mode, or `'false'` for production.
+   Note the `HttpApiUrl` output.
 
 2. **Deploy Frontend (AWS Amplify Hosting):**
-   - Connect the repository in the AWS Amplify Console; it will use `amplify.yml` at the repo root.
-   - Set environment variable `VITE_API_URL` to the `HttpApiUrl` output from `sam deploy`.
-   - Deploy and update `AllowedOrigin` in your SAM stack if needed.
+   - Connect the repository in AWS Amplify Console (uses `amplify.yml` at repo root).
+   - Set `VITE_API_URL` to the `HttpApiUrl` output from `sam deploy`.
+   - Update `AllowedOrigin` in your SAM stack if needed.
 
-## Honest Limitations (Pilot Scope)
+---
 
-- **Trust-based volunteer identity:** Volunteers pick a callsign (2–24 chars) paired with a client-generated UUID in `localStorage`. Ownership is enforced server-side via DynamoDB `claimedBy` conditions, but there is no login/password; Amazon Cognito is the upgrade path for production.
-- **Polling instead of WebSockets:** The frontend polls `/dashboard` and `/events` every 5 seconds (paused when the tab is hidden). Upgrading to API Gateway WebSockets or AppSync Events would provide sub-second push updates.
-- **Single `FEED` partition key:** All audit events share `pk = "FEED"`, which is well within single-partition throughput for a city-level pilot; multi-city scale would shard by `cityId` or date bucket.
+## Pilot Scope & Limitations
 
-## 3-Minute Demo Script
-
-1. **Seed & Open Ops Board:** Run `npm run seed` and open `http://localhost:5173`. Enter callsign `Frost-01`. Point out the 4 stats tiles (170 blankets, 56 jackets in stock vs 210 / 85 needed).
-2. **Claim & Deliver:** Claim `b_hk_01` (20 blankets) for `Yamuna Bank Night Shelter`. Show `My Runs` and the live Activity Feed updating.
-3. **Trigger `AT_RISK` & One-Tap Reassign:** Open `/admin`, enter admin key `blanket-run-dev-admin-key-2026`, and drop `Nizamuddin Shelter` blanket need below its reserved amount after claiming a bundle for it. Within ~1s, `dev:stream` flags the claim `AT_RISK` and the sticky red banner appears. Click **REASSIGN** and move the bundle to an alternative shelter in one tap.
-4. **Prove Concurrency Safety:** Run `npm run concurrency` in the terminal to show 25 simultaneous `POST /claims` requests yielding **1** HTTP 200 and **24** HTTP 409 `BUNDLE_UNAVAILABLE` responses with all invariants intact.
+- **Demo identity & PIN:** Volunteers select from the 5-person roster in `localStorage` and Admin login uses the demo Coordinator PIN (`2026`); Amazon Cognito is the production upgrade path.
+- **Polling instead of WebSockets:** The frontend polls `/dashboard` and `/events` every 5 seconds (paused when the tab is hidden). API Gateway WebSockets or AppSync Events would enable sub-second push updates.
+- **Single `FEED` partition key:** Audit events share `pk = "FEED"`, suitable for a city-level pilot; multi-city scale would shard by city or date bucket.
