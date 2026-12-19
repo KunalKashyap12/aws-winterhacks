@@ -233,7 +233,7 @@ export function App(): React.ReactElement {
           <Card className="p-8 text-center">
             <p className="text-lg font-extrabold text-red">Unable to reach SardiShield API</p>
             <p className="mt-1 text-sm font-medium text-ink-dim">
-              Ensure the local API and DynamoDB Local are running, then try again.
+              Could not connect to the backend service. Please try again in a moment.
             </p>
             <button
               type="button"

@@ -56,9 +56,21 @@ export class ClaimConflictError extends Error {
   }
 }
 
+const DEFAULT_PROD_API_URL = 'https://oz77vn7a7b.execute-api.ap-southeast-2.amazonaws.com';
+
 function getBaseUrl(): string {
   const configured = import.meta.env['VITE_API_URL'] as string | undefined;
-  return (configured ?? 'http://localhost:3001').replace(/\/+$/, '');
+  if (configured) {
+    return configured.replace(/\/+$/, '');
+  }
+  if (
+    typeof window !== 'undefined' &&
+    window.location.hostname !== 'localhost' &&
+    window.location.hostname !== '127.0.0.1'
+  ) {
+    return DEFAULT_PROD_API_URL;
+  }
+  return 'http://localhost:3001';
 }
 
 async function requestJson<T>(
